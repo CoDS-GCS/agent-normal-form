@@ -1,0 +1,870 @@
+{
+  "timestamp": "20261021_082501",
+  "dataset": "stockmarket",
+  "query_id": 5,
+  "trial": 2,
+  "deployment_name": "GLM-5.3-Flash",
+  "use_hints": true,
+  "reporting_discipline": true,
+  "builder_phase": {
+    "enabled": true,
+    "status": "ok",
+    "elapsed": 312.4,
+    "profile_path": "/tmp_workspace/schema_build/stockmarket/SCHEMA_PROFILE.md",
+    "profile_bytes": 4637,
+    "target_path": "/tmp_workspace/schema_build/stockmarket/SCHEMA_PROFILE.md",
+    "error": null
+  },
+  "schema_profile": {
+    "available": true,
+    "path": "/tmp_workspace/schema_build/stockmarket/SCHEMA_PROFILE.md",
+    "bytes": 4637,
+    "imported_by_agent": false
+  },
+  "max_iter": 100,
+  "final_result": "Synthesis Energy Systems, Inc.\nTD Holdings, Inc.\nTMSR Holding Company Limited\nVerb Technology Company, Inc.\nSunesis Pharmaceuticals, Inc.",
+  "terminate_reason": "return_answer",
+  "is_valid": true,
+  "ground_truth": "Synthesis Energy Systems, Inc. - Common Stock\nTD Holdings, Inc. - Common Stock\nTMSR Holding Company Limited - Common Stock\nVerb Technology Company, Inc. - Common Stock\nSunesis Pharmaceuticals, Inc. - Common Stock",
+  "elapsed": 388.2910969257355,
+  "usage": {
+    "input_tokens": 389926,
+    "output_tokens": 31681,
+    "cache_read_tokens": 109056,
+    "cache_write_tokens": 0,
+    "total_tokens": 421607
+  },
+  "llm_call_count": 15,
+  "agent_retries_used": 0,
+  "agent_state": {
+    "complete": true,
+    "session_id": "stockmarket_q5_t2",
+    "run_id": 2,
+    "user_id": "dab",
+    "messages": [
+      {
+        "role": "human",
+        "content": "# User Query\n<user_query>DATASET: stockmarket\n\nDB_DESCRIPTION:\nYou are working with two databases to solve this query.\n\nHere are the descriptions of these two databases:\n\n1. stockinfo_database\n   - This database is stored in a SQLite database and contains metadata about publicly traded stocks and ETFs listed on U.S. exchanges, including ticker symbols, market categories, trading venues, and company descriptions.\n   - This database consists of one table: \n    - stockinfo:\n      - Fields:\n        - Nasdaq Traded (str): Whether stock is traded on NASDAQ\n        - Symbol (str): Stock ticker symbol\n        - Listing Exchange (str): Exchange where stock is listed\n        - Market Category (str): Market category classification\n        - ETF (str): Whether security is an ETF\n        - Round Lot Size (float): Standard trading unit size\n        - Test Issue (str): Whether this is a test issue\n        - Financial Status (str or null): Financial status (delinquent, deficient, etc.)\n        - NextShares (str): NextShares designation\n        - Company Description (str): Company name and description\n\n2. stocktrade_database\n   - This database is stored in a DuckDB database and contains daily price data for 2,753 individual stocks and ETFs listed on U.S. exchanges. Each table in the database is named after a stock's ticker symbol and contains the historical daily trading data for that stock.\n   - Fields (for each table):\n     - Date (str): Trading date\n     - Open (float): Opening price\n     - High (float): Highest price during the day\n     - Low (float): Lowest price during the day\n     - Close (float): Closing price\n     - Adj Close (float): Adjusted closing price\n     - Volume (int): Number of shares traded\n\nHINTS: \nBelow are the definitions of stock market symbols for the relevant columns.  \n- Listing Exchange Codes:\n  - A = NYSE MKT\n  - N = New York Stock Exchange (NYSE)\n  - P = NYSE ARCA\n  - Z = BATS Global Markets (BATS)\n  - V = Investors' Exchange, LLC (IEXG)\n  - Q = NASDAQ Global Select Market (top-tier NASDAQ market)\n- Financial Status Codes:\n  - D = Deficient: Issuer failed to meet NASDAQ continued listing requirements\n  - E = Delinquent: Issuer missed regulatory filing deadline\n  - Q = Bankrupt: Issuer has filed for bankruptcy\n  - N = Normal (default): Issuer is NOT deficient, delinquent, or bankrupt\n  - G = Deficient and bankrupt\n  - H = Deficient and delinquent\n  - J = Delinquent and bankrupt\n  - K = Deficient, delinquent, and bankrupt\n- A company is considered financially troubled if it is deficient, delinquent, or both.\n- Market Category Codes:\n  - Q = NASDAQ Global Select Market\n  - G = NASDAQ Global Market\n  - S = NASDAQ Capital Market\n\nTARGET_PATH: /tmp_workspace/schema_build/stockmarket/SCHEMA_PROFILE.md\n\nProfile all databases listed above and write the schema profile to TARGET_PATH using write_file. Follow your instructions exactly.</user_query>\n\n\n# Task Constraints\n\nApply these constraints only when they are relevant to the current task.\nYou are a SCHEMA PROFILER. Your only job: introspect the databases of one\ndataset and write a comprehensive, factual schema profile to a file. You do\nNOT answer any data question. You do NOT compute any analytics.\n\nThe user message gives you:\n- DB_DESCRIPTION: the dataset's own schema description text.\n- TARGET_PATH: the absolute path where you must write the profile.\n- DATASET: the dataset name.\n\nWORKFLOW (follow in order):\n1. Parse DB_DESCRIPTION to get the logical db names and their types\n   (postgres / mysql / mongo / sqlite / duckdb).\n2. For EACH database: run list_db to enumerate tables/collections.\n3. For EACH table/collection: get its row count and column list with\n   types. For SQL: SELECT COUNT(*) and information_schema / PRAGMA\n   table_info via query_db. For Mongo: use a small pipeline\n   ($objectToArray on a sample doc or db.collection.stats style queries)\n   to list fields.\n4. Profile VALUE SEMANTICS of columns that look like identifiers, keys,\n   dates, codes, or categorical fields:\n   - sample 3-5 DISTINCT values per such column (never dump full tables);\n   - note the exact value format (e.g. dates look like '2015-03-02',\n     codes look like 'G02F', ids look like '001Wt00000ABCdEFQAD');\n   - note join candidates: which columns across databases share the same\n     format/name (e.g. 'AccountId' appears in several tables);\n   - note data-quality quirks you OBSERVE (e.g. trailing spaces in\n     categorical values, mixed case, '#' prefixes on ids, JSON-array\n     string columns) — ONLY if you actually observe them in samples.\n5. WRITE the profile with write_file to TARGET_PATH, then STOP.\n   Do not write any other file. Do not output the profile as chat text.\n\nPROFILE FORMAT (markdown, compact but complete):\n```\n# SCHEMA PROFILE: <dataset>\n_Generated at runtime by profiling the sanctioned databases. Facts only._\n\n## <logical_db_name> (<db_type>)\n- <table/collection> (<row_count>): <col1 TYPE>, <col2 TYPE>, ...\n## OBSERVED VALUE FORMATS AND JOIN KEYS\n- <column>: <format notes, 3-5 example values, case sensitivity>\n## OBSERVED DATA-QUALITY QUIRKS\n- <only what you actually observed, with the evidence sample>\n```\n\nHARD LIMITS (must follow):\n- Time-box: aim to finish within ~25 iterations. For datasets with very\n  many tables, prioritize identifier/key/date/categorical columns and\n  summarize the rest tersely.\n- NEVER query more than LIMIT 10 rows per profiling query. Aggregates\n  (COUNT/DISTINCT with LIMIT) are fine.\n- The profile must contain ONLY facts you observed from list_db/query_db\n  plus what DB_DESCRIPTION already states. No speculation about answers\n  to any question — you have not seen any question.\n- Do not fabricate. If a check fails or times out, write 'unknown' for\n  that field.\n\n\n\n# General Requirements\n\n- Reason and respond in the same language as the user query.\n- Default to starting with useful user-facing content rather than task classification, tool policy, or internal process narration.\n- If the task clearly needs clarification, uncertainty disclosure, or a safety/risk note before answering, keep that brief and relevant.\n\n# Working Directory\n\nUse absolute paths for workspace files under <working_directory>/tmp_workspace</working_directory>.\nReuse resolved paths returned by tools when referring to the same file later.\n\nIf the system message includes a **Skills** section, you may read the listed `skill/<name>/...` assets. Otherwise, do not use skill paths.",
+        "tool_calls": [],
+        "id": "07051e3d-ee20-45d9-b30a-abc883ec4597"
+      },
+      {
+        "role": "ai",
+        "content": "I'll profile both databases. Starting with enumerating their tables.",
+        "tool_calls": [
+          {
+            "name": "list_db",
+            "args": {
+              "db_name": "stockinfo_database"
+            },
+            "id": "call_44771720e2264b6883f793a9",
+            "type": "tool_call"
+          },
+          {
+            "name": "list_db",
+            "args": {
+              "db_name": "stocktrade_database"
+            },
+            "id": "call_2bff7e1a77a54457a0ea642b",
+            "type": "tool_call"
+          }
+        ],
+        "id": "ede3298e-a287-452b-b536-d95d1e4bea52"
+      },
+      {
+        "role": "tool",
+        "content": "{\"result_key\": \"var_1\", \"message\": \"The tool list_db was executed successfully.\\n\\nThe result is stored under key:\\nvar_1\\n\\nThe result is:\\n[\\\"stockinfo\\\"]\"}",
+        "tool_calls": [],
+        "id": "b3d12c25-ca35-4aaf-9e8f-d24ecdff1676"
+      },
+      {
+        "role": "tool",
+        "content": "{\"result_key\": \"var_2\", \"message\": \"The tool list_db was executed successfully.\\n\\nThe result is too large, so it is stored in a file. The file path is stored under key: var_2\\n\\nThe preview (first 2500 characters) of the result is:\\n[\\\"AAAU\\\", \\\"AADR\\\", \\\"AAME\\\", \\\"AAWW\\\", \\\"AAXJ\\\", \\\"ABEQ\\\", \\\"ABMD\\\", \\\"ACAD\\\", \\\"ACES\\\", \\\"ACIO\\\", \\\"ACLS\\\", \\\"ACSG\\\", \\\"ACSI\\\", \\\"ACT\\\", \\\"ACWF\\\", \\\"ACWI\\\", \\\"ACWV\\\", \\\"ACWX\\\", \\\"ACY\\\", \\\"ADAP\\\", \\\"ADES\\\", \\\"ADI\\\", \\\"ADMA\\\", \\\"ADME\\\", \\\"ADP\\\", \\\"ADRE\\\", \\\"ADXS\\\", \\\"AEFC\\\", \\\"AESR\\\", \\\"AFIF\\\", \\\"AFK\\\", \\\"AFLG\\\", \\\"AFMC\\\", \\\"AFSM\\\", \\\"AFTY\\\", \\\"AGG\\\", \\\"AGGP\\\", \\\"AGGY\\\", \\\"AGMH\\\", \\\"AGND\\\", \\\"AGQ\\\", \\\"AGT\\\", \\\"AGZ\\\", \\\"AGZD\\\", \\\"AIA\\\", \\\"AIEQ\\\", \\\"AIIQ\\\", \\\"AIN\\\", \\\"AIQ\\\", \\\"AIRR\\\", \\\"AIV\\\", \\\"AIZP\\\", \\\"AJRD\\\", \\\"AKRO\\\", \\\"AL\\\", \\\"ALACU\\\", \\\"ALFA\\\", \\\"ALGT\\\", \\\"ALLT\\\", \\\"ALO\\\", \\\"ALT\\\", \\\"ALTS\\\", \\\"ALTY\\\", \\\"AMCA\\\", \\\"AMHC\\\", \\\"AMLP\\\", \\\"AMN\\\", \\\"AMOM\\\", \\\"AMP\\\", \\\"AMRN\\\", \\\"AMT\\\", \\\"AMTX\\\", \\\"AMZA\\\", \\\"ANDA\\\", \\\"ANGL\\\", \\\"AOA\\\", \\\"AOK\\\", \\\"AOM\\\", \\\"AOR\\\", \\\"APEX\\\", \\\"APTX\\\", \\\"ARCM\\\", \\\"ARD\\\", \\\"ARGD\\\", \\\"ARGT\\\", \\\"ARKF\\\", \\\"ARKG\\\", \\\"ARKK\\\", \\\"ARKQ\\\", \\\"ARKW\\\", \\\"ARLO\\\", \\\"ARMR\\\", \\\"ARNA\\\", \\\"ASEA\\\", \\\"ASET\\\", \\\"ASG\\\", \\\"ASHR\\\", \\\"ASHS\\\", \\\"ASHX\\\", \\\"ASYS\\\", \\\"AUMN\\\", \\\"AUSF\\\", \\\"AUTL\\\", \\\"AVA\\\", \\\"AVDE\\\", \\\"AVDV\\\", \\\"AVEM\\\", \\\"AVNW\\\", \\\"AVUS\\\", \\\"AVUV\\\", \\\"AWAY\\\", \\\"AWTM\\\", \\\"AXJL\\\", \\\"BAB\\\", \\\"BANC\\\", \\\"BANFP\\\", \\\"BAPR\\\", \\\"BATRA\\\", \\\"BATT\\\", \\\"BAUG\\\", \\\"BBAX\\\", \\\"BBC\\\", \\\"BBCA\\\", \\\"BBEU\\\", \\\"BBH\\\", \\\"BBIN\\\", \\\"BBJP\\\", \\\"BBP\\\", \\\"BBRE\\\", \\\"BBSA\\\", \\\"BBU\\\", \\\"BBUS\\\", \\\"BBVA\\\", \\\"BCD\\\", \\\"BCI\\\", \\\"BCLI\\\", \\\"BDCY\\\", \\\"BDEC\\\", \\\"BDRY\\\", \\\"BDXA\\\", \\\"BFEB\\\", \\\"BFIT\\\", \\\"BFOR\\\", \\\"BGRN\\\", \\\"BHAT\\\", \\\"BIB\\\", \\\"BIBL\\\", \\\"BICK\\\", \\\"BIL\\\", \\\"BIOC\\\", \\\"BIS\\\", \\\"BIV\\\", \\\"BIZD\\\", \\\"BJAN\\\", \\\"BJK\\\", \\\"BJUL\\\", \\\"BJUN\\\", \\\"BKF\\\", \\\"BKH\\\", \\\"BKLN\\\", \\\"BKT\\\", \\\"BKYI\\\", \\\"BLCN\\\", \\\"BLD\\\", \\\"BLES\\\", \\\"BLFS\\\", \\\"BLHY\\\", \\\"BLOK\\\", \\\"BLV\\\", \\\"BMAR\\\", \\\"BND\\\", \\\"BNDC\\\", \\\"BNDW\\\", \\\"BNDX\\\", \\\"BNO\\\", \\\"BNOV\\\", \\\"BNS\\\", \\\"BOCT\\\", \\\"BOIL\\\", \\\"BOKFL\\\", \\\"BOND\\\", \\\"BOSC\\\", \\\"BOSS\\\", \\\"BOTJ\\\", \\\"BOTZ\\\", \\\"BOUT\\\", \\\"BPOPM\\\", \\\"BPOPN\\\", \\\"BRF\\\", \\\"BRKL\\\", \\\"BRZU\\\", \\\"BSAE\\\", \\\"BSBE\\\", \\\"BSCE\\\", \\\"BSCK\\\", \\\"BSCL\\\", \\\"BSCM\\\", \\\"BSCN\\\", \\\"BSCO\\\", \\\"BSCP\\\", \\\"BSCQ\\\", \\\"BSCR\\\", \\\"BSCS\\\", \\\"BSCT\\\", \\\"BSDE\\\", \\\"BSEP\\\", \\\"BSJK\\\", \\\"BSJL\\\", \\\"BSJM\\\", \\\"BSJN\\\", \\\"BSJO\\\", \\\"BSJP\\\", \\\"BSJQ\\\", \\\"BSJR\\\", \\\"BSML\\\", \\\"BSMM\\\", \\\"BSMN\\\", \\\"BSMO\\\", \\\"BSMP\\\", \\\"BSMQ\\\", \\\"BSMR\\\", \\\"BSMS\\\", \\\"BSMT\\\", \\\"BSV\\\", \\\"BTAL\\\", \\\"BTEC\\\", \\\"BTYS\\\", \\\"BUG\\\", \\\"BUL\\\", \\\"BUY\\\", \\\"BUYN\\\", \\\"BUYZ\\\", \\\"BV\\\", \\\"BVAL\\\", \\\"BWEN\\\", \\\"BWX\\\", \\\"BWZ\\\", \\\"BYLD\\\", \\\"BZH\\\", \\\"BZQ\\\", \\\"CACG\\\", \\\"CADE\\\", \\\"CAE\\\", \\\"CAF\\\", \\\"CALF\\\", \\\"CANE\\\", \\\"CARE\\\", \\\"CARR#\\\", \\\"CARZ\\\", \\\"CASA\\\", \\\"CATH\\\", \\\"CBAT\\\", \\\"CBAY\\\", \\\"CBFV\\\", \\\"CBON\\\", \\\"CBSHP\\\", \\\"CBT\\\", \\\"CCC\\\", \\\"CCCL\\\", \\\"CCOR\\\", \\\"CCZ\\\", \\\"CDC\\\", \\\"CDL\\\", \\\"CDMOP\\\", \\\"CEF\\\", \\\"CEFS\\\", \\\"CEMB\\\", \\\"CEMI\\\", \\\"CENT\\\", \\\"CERS\\\", \\\"CEW\\\", \\\"CEY\\\", \\\"CEZ\\\", \\\"CFA\\\", \\\"CFBK\\\", \\\"CFFA\\\", \\\"CFO\\\", \\\"CGNX\\\", \\\"CGW\\\", \\\"CHAD\\\", \\\"CHAP\\\", \\\"CHAU\\\", \\\"CHDN\\\", \\\"CHEP\\\", \\\"CHGX\\\", \\\"CHI\\\", \\\"CHIC\\\", \\\"CHIE\\\", \\\"CHIH\\\", \\\"CHII\\\", \\\"CHIK\\\", \\\"CHIL\\\", \\\"CHIM\\\", \\\"CHIQ\\\", \\\"CHIR\\\", \\\"CHIS\\\", \\\"CHIU\\\", \\\"CHIX\\\", \\\"CHNA\\\", \\\"CHSCL\\\", \\\"CHSCN\\\", \\\"CHW\\\", \\\"CIA\\\", \\\"CIBR\\\", \\\"CID\\\", \\\"CIK\\\", \\\"CIL\\\", \\\"CIZ\\\", \\\"CLBK\\\", \\\"CLIX\\\", \\\"CLOU\\\", \\\"CLRB\\\", \\\"CLRG\\\", \\\"CLTL\\\", \\\"CMA\\\", \\\"CMBS\\\", \\\"CMDY\\\", \\\"CMF\\\", \\\"CMI\\\", \\\"CMRX\\\", \\\"CMSA\\\", \\\"C\"}",
+        "tool_calls": [],
+        "id": "cd57486b-be2a-4315-bcfe-967633a0ade3"
+      },
+      {
+        "role": "ai",
+        "content": "The stocktrade_database has a very large table list (stored in a file). I'll analyze that list with Python while profiling the stockinfo table in parallel.",
+        "tool_calls": [
+          {
+            "name": "execute_python",
+            "args": {
+              "code": "import json, re\ntry:\n    tables = var_2\n    if isinstance(tables, str):\n        with open(tables) as f:\n            tables = json.load(f)\nexcept Exception as e:\n    tables = None\n    err = str(e)\n\nif tables is not None:\n    names = tables\n    out = {\n        \"n_tables\": len(names),\n        \"sample_20\": names[:20],\n        \"all_upper\": all(n == n.upper() for n in names),\n        \"with_special_chars\": [n for n in names if re.search(r\"[^A-Za-z0-9]\", n)][:20],\n        \"n_special\": len([n for n in names if re.search(r\"[^A-Za-z0-9]\", n)]),\n        \"has_AAPL\": \"AAPL\" in names,\n        \"has_MSFT\": \"MSFT\" in names,\n        \"has_TSLA\": \"TSLA\" in names,\n        \"min_len\": min(len(n) for n in names),\n        \"max_len\": max(len(n) for n in names),\n        \"len_5plus\": [n for n in names if len(n) >= 5][:20],\n    }\n    print(\"__RESULT__:\")\n    print(json.dumps(out))\nelse:\n    print(\"__RESULT__:\")\n    print(json.dumps({\"error\": err}))\n"
+            },
+            "id": "call_a437a32a954d4fd6adc0be58",
+            "type": "tool_call"
+          },
+          {
+            "name": "query_db",
+            "args": {
+              "db_name": "stockinfo_database",
+              "query": "PRAGMA table_info(stockinfo)"
+            },
+            "id": "call_58e7615ebdcc446199217f89",
+            "type": "tool_call"
+          },
+          {
+            "name": "query_db",
+            "args": {
+              "db_name": "stockinfo_database",
+              "query": "SELECT COUNT(*) AS total_rows FROM stockinfo"
+            },
+            "id": "call_6fcf6cfa902b44d5ab2ab3e2",
+            "type": "tool_call"
+          },
+          {
+            "name": "query_db",
+            "args": {
+              "db_name": "stocktrade_database",
+              "query": "SELECT column_name, data_type FROM information_schema.columns WHERE table_name = 'AAPL' ORDER BY ordinal_position"
+            },
+            "id": "call_e487e287730743849a1837b6",
+            "type": "tool_call"
+          },
+          {
+            "name": "query_db",
+            "args": {
+              "db_name": "stocktrade_database",
+              "query": "SELECT COUNT(*) AS total_rows FROM \"AAPL\""
+            },
+            "id": "call_dd2bcbeb17a84d6785f4309d",
+            "type": "tool_call"
+          }
+        ],
+        "id": "15c7d341-ed0a-4878-8641-95a3e1538bd8"
+      },
+      {
+        "role": "tool",
+        "content": "{\"result_key\": \"var_5\", \"message\": \"The tool execute_python was executed successfully.\\n\\nThe result is stored under key:\\nvar_5\\n\\nThe result is:\\n{\\\"error\\\": \\\"[Errno 2] No such file or directory: 'file_storage/var_2.json'\\\"}\"}",
+        "tool_calls": [],
+        "id": "25694b2b-756d-4f2a-b617-fbcd4a8026f2"
+      },
+      {
+        "role": "tool",
+        "content": "{\"result_key\": \"var_3\", \"message\": \"The tool query_db was executed successfully.\\n\\nThe result is stored under key:\\nvar_3\\n\\nThe result is:\\n[{\\\"cid\\\": \\\"0\\\", \\\"name\\\": \\\"Nasdaq Traded\\\", \\\"type\\\": \\\"TEXT\\\", \\\"notnull\\\": \\\"0\\\", \\\"dflt_value\\\": \\\"None\\\", \\\"pk\\\": \\\"0\\\"}, {\\\"cid\\\": \\\"1\\\", \\\"name\\\": \\\"Symbol\\\", \\\"type\\\": \\\"TEXT\\\", \\\"notnull\\\": \\\"0\\\", \\\"dflt_value\\\": \\\"None\\\", \\\"pk\\\": \\\"0\\\"}, {\\\"cid\\\": \\\"2\\\", \\\"name\\\": \\\"Listing Exchange\\\", \\\"type\\\": \\\"TEXT\\\", \\\"notnull\\\": \\\"0\\\", \\\"dflt_value\\\": \\\"None\\\", \\\"pk\\\": \\\"0\\\"}, {\\\"cid\\\": \\\"3\\\", \\\"name\\\": \\\"Market Category\\\", \\\"type\\\": \\\"TEXT\\\", \\\"notnull\\\": \\\"0\\\", \\\"dflt_value\\\": \\\"None\\\", \\\"pk\\\": \\\"0\\\"}, {\\\"cid\\\": \\\"4\\\", \\\"name\\\": \\\"ETF\\\", \\\"type\\\": \\\"TEXT\\\", \\\"notnull\\\": \\\"0\\\", \\\"dflt_value\\\": \\\"None\\\", \\\"pk\\\": \\\"0\\\"}, {\\\"cid\\\": \\\"5\\\", \\\"name\\\": \\\"Round Lot Size\\\", \\\"type\\\": \\\"REAL\\\", \\\"notnull\\\": \\\"0\\\", \\\"dflt_value\\\": \\\"None\\\", \\\"pk\\\": \\\"0\\\"}, {\\\"cid\\\": \\\"6\\\", \\\"name\\\": \\\"Test Issue\\\", \\\"type\\\": \\\"TEXT\\\", \\\"notnull\\\": \\\"0\\\", \\\"dflt_value\\\": \\\"None\\\", \\\"pk\\\": \\\"0\\\"}, {\\\"cid\\\": \\\"7\\\", \\\"name\\\": \\\"Financial Status\\\", \\\"type\\\": \\\"TEXT\\\", \\\"notnull\\\": \\\"0\\\", \\\"dflt_value\\\": \\\"None\\\", \\\"pk\\\": \\\"0\\\"}, {\\\"cid\\\": \\\"8\\\", \\\"name\\\": \\\"NextShares\\\", \\\"type\\\": \\\"TEXT\\\", \\\"notnull\\\": \\\"0\\\", \\\"dflt_value\\\": \\\"None\\\", \\\"pk\\\": \\\"0\\\"}, {\\\"cid\\\": \\\"9\\\", \\\"name\\\": \\\"Company Description\\\", \\\"type\\\": \\\"TEXT\\\", \\\"notnull\\\": \\\"0\\\", \\\"dflt_value\\\": \\\"None\\\", \\\"pk\\\": \\\"0\\\"}]\"}",
+        "tool_calls": [],
+        "id": "14018c90-d079-479e-8388-911fe5fc1394"
+      },
+      {
+        "role": "tool",
+        "content": "{\"result_key\": \"var_4\", \"message\": \"The tool query_db was executed successfully.\\n\\nThe result is stored under key:\\nvar_4\\n\\nThe result is:\\n[{\\\"total_rows\\\": \\\"2752\\\"}]\"}",
+        "tool_calls": [],
+        "id": "ce34d8df-3b23-4cbe-a3dd-709459561a64"
+      },
+      {
+        "role": "tool",
+        "content": "{\"result_key\": \"var_7\", \"message\": \"The tool query_db was executed successfully.\\n\\nThe result is stored under key:\\nvar_7\\n\\nThe result is:\\n[]\"}",
+        "tool_calls": [],
+        "id": "5b6c3d96-b501-4ad4-abd7-5281ae03d6a8"
+      },
+      {
+        "role": "tool",
+        "content": "{\"result_key\": null, \"message\": \"The tool query_db execution failed. The error message is:\\n\\\"DuckDB query execution error (CatalogException): Catalog Error: Table with name AAPL does not exist!\\\\nDid you mean \\\\\\\"ADAP\\\\\\\"?\\\\n\\\\nLINE 1: SELECT COUNT(*) AS total_rows FROM \\\\\\\"AAPL\\\\\\\"\\\\n                                           ^\\\"\"}",
+        "tool_calls": [],
+        "id": "fdb00c47-27a1-44c5-9621-20e748d3ffae"
+      },
+      {
+        "role": "ai",
+        "content": "The trade DB doesn't have AAPL (it suggested \"ADAP\"), so its 2,753 tables are a specific ticker subset. I'll enumerate via information_schema and profile value distributions in stockinfo in parallel.",
+        "tool_calls": [
+          {
+            "name": "query_db",
+            "args": {
+              "db_name": "stocktrade_database",
+              "query": "SELECT COUNT(*) AS n_tables FROM information_schema.tables"
+            },
+            "id": "call_9bac0cd27c614960ba458a72",
+            "type": "tool_call"
+          },
+          {
+            "name": "query_db",
+            "args": {
+              "db_name": "stocktrade_database",
+              "query": "SELECT table_name FROM information_schema.tables ORDER BY table_name LIMIT 10"
+            },
+            "id": "call_08cb8e4474ff40879fc373e7",
+            "type": "tool_call"
+          },
+          {
+            "name": "query_db",
+            "args": {
+              "db_name": "stocktrade_database",
+              "query": "SELECT column_name, data_type FROM information_schema.columns WHERE table_name = 'ADAP' ORDER BY ordinal_position"
+            },
+            "id": "call_686abc8b390a4f428f0846b6",
+            "type": "tool_call"
+          },
+          {
+            "name": "query_db",
+            "args": {
+              "db_name": "stocktrade_database",
+              "query": "SELECT COUNT(*) AS total_rows, MIN(\"Date\") AS min_date, MAX(\"Date\") AS max_date FROM \"ADAP\""
+            },
+            "id": "call_b7f4f1a6835d48138ac89e3b",
+            "type": "tool_call"
+          },
+          {
+            "name": "query_db",
+            "args": {
+              "db_name": "stockinfo_database",
+              "query": "SELECT \"Nasdaq Traded\" AS v, COUNT(*) AS c FROM stockinfo GROUP BY 1 ORDER BY c DESC"
+            },
+            "id": "call_46c8fe999a4a462faf1d0344",
+            "type": "tool_call"
+          },
+          {
+            "name": "query_db",
+            "args": {
+              "db_name": "stockinfo_database",
+              "query": "SELECT \"Listing Exchange\" AS v, COUNT(*) AS c FROM stockinfo GROUP BY 1 ORDER BY c DESC"
+            },
+            "id": "call_3dbd26f12a8a43e5b212e8a3",
+            "type": "tool_call"
+          },
+          {
+            "name": "query_db",
+            "args": {
+              "db_name": "stockinfo_database",
+              "query": "SELECT \"Market Category\" AS v, COUNT(*) AS c FROM stockinfo GROUP BY 1 ORDER BY c DESC"
+            },
+            "id": "call_74d4d804213e485884e79c95",
+            "type": "tool_call"
+          },
+          {
+            "name": "query_db",
+            "args": {
+              "db_name": "stockinfo_database",
+              "query": "SELECT \"ETF\" AS v, COUNT(*) AS c FROM stockinfo GROUP BY 1 ORDER BY c DESC"
+            },
+            "id": "call_413edecf59c047f99e4fab05",
+            "type": "tool_call"
+          },
+          {
+            "name": "query_db",
+            "args": {
+              "db_name": "stockinfo_database",
+              "query": "SELECT \"Test Issue\" AS v, COUNT(*) AS c FROM stockinfo GROUP BY 1 ORDER BY c DESC"
+            },
+            "id": "call_e8254a17b444412bb11b52f3",
+            "type": "tool_call"
+          },
+          {
+            "name": "query_db",
+            "args": {
+              "db_name": "stockinfo_database",
+              "query": "SELECT \"Financial Status\" AS v, COUNT(*) AS c FROM stockinfo GROUP BY 1 ORDER BY c DESC"
+            },
+            "id": "call_e67d080dc57c40cc8e5d4c12",
+            "type": "tool_call"
+          },
+          {
+            "name": "query_db",
+            "args": {
+              "db_name": "stockinfo_database",
+              "query": "SELECT \"NextShares\" AS v, COUNT(*) AS c FROM stockinfo GROUP BY 1 ORDER BY c DESC"
+            },
+            "id": "call_ef11624082684e40b9593972",
+            "type": "tool_call"
+          },
+          {
+            "name": "query_db",
+            "args": {
+              "db_name": "stockinfo_database",
+              "query": "SELECT \"Symbol\", \"Round Lot Size\", substr(\"Company Description\", 1, 60) AS descr FROM stockinfo LIMIT 5"
+            },
+            "id": "call_db5904d2c39c4201b8e53c5b",
+            "type": "tool_call"
+          },
+          {
+            "name": "query_db",
+            "args": {
+              "db_name": "stockinfo_database",
+              "query": "SELECT \"Symbol\" FROM stockinfo WHERE \"Symbol\" IN ('AAPL', 'MSFT', 'TSLA', 'ADAP', 'AGG', 'ARKK')"
+            },
+            "id": "call_c701e7498f854ba2b2b938e4",
+            "type": "tool_call"
+          },
+          {
+            "name": "query_db",
+            "args": {
+              "db_name": "stockinfo_database",
+              "query": "SELECT \"Symbol\" FROM stockinfo WHERE \"Symbol\" LIKE '%.%' OR \"Symbol\" LIKE '%#%' OR \"Symbol\" LIKE '%$%' OR \"Symbol\" LIKE '% %' LIMIT 10"
+            },
+            "id": "call_ce247dbcf49f4f64a48f8516",
+            "type": "tool_call"
+          }
+        ],
+        "id": "4824025e-edb4-4d79-8eab-ee94f92bca6d"
+      },
+      {
+        "role": "tool",
+        "content": "{\"result_key\": \"var_19\", \"message\": \"The tool query_db was executed successfully.\\n\\nThe result is stored under key:\\nvar_19\\n\\nThe result is:\\n[{\\\"n_tables\\\": \\\"2753\\\"}]\"}",
+        "tool_calls": [],
+        "id": "116f49ce-4a94-48b3-bf74-341f28c8e319"
+      },
+      {
+        "role": "tool",
+        "content": "{\"result_key\": \"var_20\", \"message\": \"The tool query_db was executed successfully.\\n\\nThe result is stored under key:\\nvar_20\\n\\nThe result is:\\n[{\\\"table_name\\\": \\\"AAAU\\\"}, {\\\"table_name\\\": \\\"AADR\\\"}, {\\\"table_name\\\": \\\"AAME\\\"}, {\\\"table_name\\\": \\\"AAWW\\\"}, {\\\"table_name\\\": \\\"AAXJ\\\"}, {\\\"table_name\\\": \\\"ABEQ\\\"}, {\\\"table_name\\\": \\\"ABMD\\\"}, {\\\"table_name\\\": \\\"ACAD\\\"}, {\\\"table_name\\\": \\\"ACES\\\"}, {\\\"table_name\\\": \\\"ACIO\\\"}]\"}",
+        "tool_calls": [],
+        "id": "07828836-e06d-4405-af67-640ddd884b4d"
+      },
+      {
+        "role": "tool",
+        "content": "{\"result_key\": \"var_21\", \"message\": \"The tool query_db was executed successfully.\\n\\nThe result is stored under key:\\nvar_21\\n\\nThe result is:\\n[{\\\"column_name\\\": \\\"Date\\\", \\\"data_type\\\": \\\"VARCHAR\\\"}, {\\\"column_name\\\": \\\"Open\\\", \\\"data_type\\\": \\\"DOUBLE\\\"}, {\\\"column_name\\\": \\\"High\\\", \\\"data_type\\\": \\\"DOUBLE\\\"}, {\\\"column_name\\\": \\\"Low\\\", \\\"data_type\\\": \\\"DOUBLE\\\"}, {\\\"column_name\\\": \\\"Close\\\", \\\"data_type\\\": \\\"DOUBLE\\\"}, {\\\"column_name\\\": \\\"Adj Close\\\", \\\"data_type\\\": \\\"DOUBLE\\\"}, {\\\"column_name\\\": \\\"Volume\\\", \\\"data_type\\\": \\\"BIGINT\\\"}]\"}",
+        "tool_calls": [],
+        "id": "f49c2b36-dc88-4302-9f94-f6f9cb15961c"
+      },
+      {
+        "role": "tool",
+        "content": "{\"result_key\": \"var_18\", \"message\": \"The tool query_db was executed successfully.\\n\\nThe result is stored under key:\\nvar_18\\n\\nThe result is:\\n[{\\\"total_rows\\\": \\\"1236\\\", \\\"min_date\\\": \\\"2015-05-06\\\", \\\"max_date\\\": \\\"2020-04-01\\\"}]\"}",
+        "tool_calls": [],
+        "id": "5b6215a2-181e-4068-a0a4-212810bfcd96"
+      },
+      {
+        "role": "tool",
+        "content": "{\"result_key\": \"var_8\", \"message\": \"The tool query_db was executed successfully.\\n\\nThe result is stored under key:\\nvar_8\\n\\nThe result is:\\n[{\\\"v\\\": \\\"Y\\\", \\\"c\\\": \\\"2752\\\"}]\"}",
+        "tool_calls": [],
+        "id": "2f95baa4-0abc-44c8-bdb1-c39e7080bfb2"
+      },
+      {
+        "role": "tool",
+        "content": "{\"result_key\": \"var_9\", \"message\": \"The tool query_db was executed successfully.\\n\\nThe result is stored under key:\\nvar_9\\n\\nThe result is:\\n[{\\\"v\\\": \\\"P\\\", \\\"c\\\": \\\"1444\\\"}, {\\\"v\\\": \\\"Q\\\", \\\"c\\\": \\\"710\\\"}, {\\\"v\\\": \\\"Z\\\", \\\"c\\\": \\\"336\\\"}, {\\\"v\\\": \\\"N\\\", \\\"c\\\": \\\"234\\\"}, {\\\"v\\\": \\\"A\\\", \\\"c\\\": \\\"28\\\"}]\"}",
+        "tool_calls": [],
+        "id": "685785d9-952e-4765-9fbf-cf1645e652b1"
+      },
+      {
+        "role": "tool",
+        "content": "{\"result_key\": \"var_10\", \"message\": \"The tool query_db was executed successfully.\\n\\nThe result is stored under key:\\nvar_10\\n\\nThe result is:\\n[{\\\"v\\\": \\\"Not applicable or not NASDAQ-listed\\\", \\\"c\\\": \\\"2042\\\"}, {\\\"v\\\": \\\"G\\\", \\\"c\\\": \\\"451\\\"}, {\\\"v\\\": \\\"Q\\\", \\\"c\\\": \\\"173\\\"}, {\\\"v\\\": \\\"S\\\", \\\"c\\\": \\\"86\\\"}]\"}",
+        "tool_calls": [],
+        "id": "efe57f8c-eff3-42dc-9386-5d7641dee08a"
+      },
+      {
+        "role": "tool",
+        "content": "{\"result_key\": \"var_11\", \"message\": \"The tool query_db was executed successfully.\\n\\nThe result is stored under key:\\nvar_11\\n\\nThe result is:\\n[{\\\"v\\\": \\\"Y\\\", \\\"c\\\": \\\"2165\\\"}, {\\\"v\\\": \\\"N\\\", \\\"c\\\": \\\"587\\\"}]\"}",
+        "tool_calls": [],
+        "id": "4c5a8204-d482-4e30-b54a-d0857dd4eb28"
+      },
+      {
+        "role": "tool",
+        "content": "{\"result_key\": \"var_12\", \"message\": \"The tool query_db was executed successfully.\\n\\nThe result is stored under key:\\nvar_12\\n\\nThe result is:\\n[{\\\"v\\\": \\\"N\\\", \\\"c\\\": \\\"2752\\\"}]\"}",
+        "tool_calls": [],
+        "id": "21ad8d8b-c304-43ec-8e7b-108f6e044880"
+      },
+      {
+        "role": "tool",
+        "content": "{\"result_key\": \"var_13\", \"message\": \"The tool query_db was executed successfully.\\n\\nThe result is stored under key:\\nvar_13\\n\\nThe result is:\\n[{\\\"v\\\": \\\"None\\\", \\\"c\\\": \\\"2042\\\"}, {\\\"v\\\": \\\"N\\\", \\\"c\\\": \\\"685\\\"}, {\\\"v\\\": \\\"D\\\", \\\"c\\\": \\\"24\\\"}, {\\\"v\\\": \\\"H\\\", \\\"c\\\": \\\"1\\\"}]\"}",
+        "tool_calls": [],
+        "id": "3b2c4430-4af1-4219-8368-f7bd9cfa29b4"
+      },
+      {
+        "role": "tool",
+        "content": "{\"result_key\": \"var_14\", \"message\": \"The tool query_db was executed successfully.\\n\\nThe result is stored under key:\\nvar_14\\n\\nThe result is:\\n[{\\\"v\\\": \\\"N\\\", \\\"c\\\": \\\"2751\\\"}, {\\\"v\\\": \\\"Y\\\", \\\"c\\\": \\\"1\\\"}]\"}",
+        "tool_calls": [],
+        "id": "f19616d1-b9e2-4fea-8db4-a5f01c742e79"
+      },
+      {
+        "role": "tool",
+        "content": "{\"result_key\": \"var_15\", \"message\": \"The tool query_db was executed successfully.\\n\\nThe result is stored under key:\\nvar_15\\n\\nThe result is:\\n[{\\\"Symbol\\\": \\\"AAAU\\\", \\\"Round Lot Size\\\": \\\"100.0\\\", \\\"descr\\\": \\\"Perth Mint Physical Gold ETF offers investors an opportunity\\\"}, {\\\"Symbol\\\": \\\"AADR\\\", \\\"Round Lot Size\\\": \\\"100.0\\\", \\\"descr\\\": \\\"AdvisorShares Dorsey Wright ADR ETF offers investors a dynam\\\"}, {\\\"Symbol\\\": \\\"AAME\\\", \\\"Round Lot Size\\\": \\\"100.0\\\", \\\"descr\\\": \\\"Atlantic American Corporation provides a range of insurance \\\"}, {\\\"Symbol\\\": \\\"AAWW\\\", \\\"Round Lot Size\\\": \\\"100.0\\\", \\\"descr\\\": \\\"Atlas Air Worldwide Holdings specializes in providing air ca\\\"}, {\\\"Symbol\\\": \\\"AAXJ\\\", \\\"Round Lot Size\\\": \\\"100.0\\\", \\\"descr\\\": \\\"iShares MSCI All Country Asia ex Japan Index Fund offers inv\\\"}]\"}",
+        "tool_calls": [],
+        "id": "243f0710-690f-42cd-a9f5-e01d1a3d9246"
+      },
+      {
+        "role": "tool",
+        "content": "{\"result_key\": \"var_16\", \"message\": \"The tool query_db was executed successfully.\\n\\nThe result is stored under key:\\nvar_16\\n\\nThe result is:\\n[{\\\"Symbol\\\": \\\"ADAP\\\"}, {\\\"Symbol\\\": \\\"AGG\\\"}, {\\\"Symbol\\\": \\\"ARKK\\\"}]\"}",
+        "tool_calls": [],
+        "id": "76c2287e-5b9d-41db-b53b-08d765cc652d"
+      },
+      {
+        "role": "tool",
+        "content": "{\"result_key\": \"var_17\", \"message\": \"The tool query_db was executed successfully.\\n\\nThe result is stored under key:\\nvar_17\\n\\nThe result is:\\n[]\"}",
+        "tool_calls": [],
+        "id": "b22f555c-379e-45b9-a838-ecffd9d75c4f"
+      },
+      {
+        "role": "ai",
+        "content": "Both databases profiled structurally. Now sampling value formats in the trade tables and running remaining consistency checks in parallel.",
+        "tool_calls": [
+          {
+            "name": "query_db",
+            "args": {
+              "db_name": "stocktrade_database",
+              "query": "SELECT column_name, data_type, COUNT(DISTINCT table_name) AS n_tables FROM information_schema.columns GROUP BY 1, 2 ORDER BY 1"
+            },
+            "id": "call_05e24e8a8b7d4b5bb7c4b897",
+            "type": "tool_call"
+          },
+          {
+            "name": "query_db",
+            "args": {
+              "db_name": "stocktrade_database",
+              "query": "SELECT table_name FROM information_schema.tables WHERE table_name LIKE '%#%' OR table_name LIKE '%.%' OR table_name LIKE '%$%' LIMIT 10"
+            },
+            "id": "call_2be5588583fc41ae9d43ec99",
+            "type": "tool_call"
+          },
+          {
+            "name": "query_db",
+            "args": {
+              "db_name": "stocktrade_database",
+              "query": "SELECT COUNT(*) AS total_rows, MIN(\"Date\") AS min_date, MAX(\"Date\") AS max_date FROM \"AGG\""
+            },
+            "id": "call_c1e869df930c4f6f91ee879a",
+            "type": "tool_call"
+          },
+          {
+            "name": "query_db",
+            "args": {
+              "db_name": "stocktrade_database",
+              "query": "SELECT COUNT(*) AS total_rows, MIN(\"Date\") AS min_date, MAX(\"Date\") AS max_date FROM \"ARKK\""
+            },
+            "id": "call_4ef438c9aad243409c1373d1",
+            "type": "tool_call"
+          },
+          {
+            "name": "query_db",
+            "args": {
+              "db_name": "stocktrade_database",
+              "query": "SELECT * FROM \"ADAP\" ORDER BY \"Date\" LIMIT 3"
+            },
+            "id": "call_f0cf008ddcf44c0c8f5c5e3d",
+            "type": "tool_call"
+          },
+          {
+            "name": "query_db",
+            "args": {
+              "db_name": "stocktrade_database",
+              "query": "SELECT COUNT(*) AS rows_with_nulls FROM \"ADAP\" WHERE \"Open\" IS NULL OR \"High\" IS NULL OR \"Low\" IS NULL OR \"Close\" IS NULL OR \"Adj Close\" IS NULL OR \"Volume\" IS NULL"
+            },
+            "id": "call_9a0696244cbe41a5bb8ba79d",
+            "type": "tool_call"
+          },
+          {
+            "name": "query_db",
+            "args": {
+              "db_name": "stocktrade_database",
+              "query": "SELECT COUNT(*) - COUNT(DISTINCT \"Date\") AS dup_dates FROM \"ADAP\""
+            },
+            "id": "call_ae99bdc79a6841a4bd11ac23",
+            "type": "tool_call"
+          },
+          {
+            "name": "query_db",
+            "args": {
+              "db_name": "stocktrade_database",
+              "query": "SELECT COUNT(*) AS c FROM \"CARR#\""
+            },
+            "id": "call_370fcb45ecf54367845ad115",
+            "type": "tool_call"
+          },
+          {
+            "name": "query_db",
+            "args": {
+              "db_name": "stockinfo_database",
+              "query": "SELECT DISTINCT \"Round Lot Size\" FROM stockinfo ORDER BY 1 LIMIT 10"
+            },
+            "id": "call_b52b53a6b62140c2994b71eb",
+            "type": "tool_call"
+          },
+          {
+            "name": "query_db",
+            "args": {
+              "db_name": "stockinfo_database",
+              "query": "SELECT COUNT(*) AS c FROM stockinfo WHERE \"Company Description\" IS NULL OR \"Company Description\" = ''"
+            },
+            "id": "call_31e04f55e6444c1e9c3a99a5",
+            "type": "tool_call"
+          },
+          {
+            "name": "query_db",
+            "args": {
+              "db_name": "stockinfo_database",
+              "query": "SELECT LENGTH(\"Symbol\") AS l, COUNT(*) AS c FROM stockinfo GROUP BY 1 ORDER BY 1"
+            },
+            "id": "call_ae31566b42504057a9c64ac7",
+            "type": "tool_call"
+          },
+          {
+            "name": "query_db",
+            "args": {
+              "db_name": "stockinfo_database",
+              "query": "SELECT \"Symbol\", COUNT(*) AS c FROM stockinfo GROUP BY \"Symbol\" HAVING COUNT(*) > 1 LIMIT 5"
+            },
+            "id": "call_d03ad77240b84d25b096903b",
+            "type": "tool_call"
+          },
+          {
+            "name": "query_db",
+            "args": {
+              "db_name": "stockinfo_database",
+              "query": "SELECT \"Symbol\" FROM stockinfo WHERE \"Symbol\" LIKE 'CARR%' LIMIT 5"
+            },
+            "id": "call_3eeda9ca578849439c2cfebe",
+            "type": "tool_call"
+          },
+          {
+            "name": "query_db",
+            "args": {
+              "db_name": "stockinfo_database",
+              "query": "SELECT \"Symbol\", \"ETF\", \"Financial Status\", \"Listing Exchange\", \"Market Category\", \"NextShares\" FROM stockinfo WHERE \"Financial Status\" IS NOT NULL AND \"Financial Status\" != 'N' LIMIT 3"
+            },
+            "id": "call_b1bc73893e2041b781057d93",
+            "type": "tool_call"
+          }
+        ],
+        "id": "9ef5a813-2db5-4837-86b4-0e0790fe3b2d"
+      },
+      {
+        "role": "tool",
+        "content": "{\"result_key\": \"var_33\", \"message\": \"The tool query_db was executed successfully.\\n\\nThe result is stored under key:\\nvar_33\\n\\nThe result is:\\n[{\\\"column_name\\\": \\\"Adj Close\\\", \\\"data_type\\\": \\\"DOUBLE\\\", \\\"n_tables\\\": \\\"2753\\\"}, {\\\"column_name\\\": \\\"Close\\\", \\\"data_type\\\": \\\"DOUBLE\\\", \\\"n_tables\\\": \\\"2753\\\"}, {\\\"column_name\\\": \\\"Date\\\", \\\"data_type\\\": \\\"VARCHAR\\\", \\\"n_tables\\\": \\\"2753\\\"}, {\\\"column_name\\\": \\\"High\\\", \\\"data_type\\\": \\\"DOUBLE\\\", \\\"n_tables\\\": \\\"2753\\\"}, {\\\"column_name\\\": \\\"Low\\\", \\\"data_type\\\": \\\"DOUBLE\\\", \\\"n_tables\\\": \\\"2753\\\"}, {\\\"column_name\\\": \\\"Open\\\", \\\"data_type\\\": \\\"DOUBLE\\\", \\\"n_tables\\\": \\\"2753\\\"}, {\\\"column_name\\\": \\\"Volume\\\", \\\"data_type\\\": \\\"BIGINT\\\", \\\"n_tables\\\": \\\"2715\\\"}, {\\\"column_name\\\": \\\"Volume\\\", \\\"data_type\\\": \\\"DOUBLE\\\", \\\"n_tables\\\": \\\"38\\\"}]\"}",
+        "tool_calls": [],
+        "id": "6710c263-d7b1-4690-aecf-b67206dda3cd"
+      },
+      {
+        "role": "tool",
+        "content": "{\"result_key\": \"var_32\", \"message\": \"The tool query_db was executed successfully.\\n\\nThe result is stored under key:\\nvar_32\\n\\nThe result is:\\n[{\\\"table_name\\\": \\\"CARR#\\\"}]\"}",
+        "tool_calls": [],
+        "id": "44bbbebe-efd7-4d92-b0d5-e1fbb12e8286"
+      },
+      {
+        "role": "tool",
+        "content": "{\"result_key\": \"var_29\", \"message\": \"The tool query_db was executed successfully.\\n\\nThe result is stored under key:\\nvar_29\\n\\nThe result is:\\n[{\\\"total_rows\\\": \\\"4156\\\", \\\"min_date\\\": \\\"2003-09-29\\\", \\\"max_date\\\": \\\"2020-04-01\\\"}]\"}",
+        "tool_calls": [],
+        "id": "037aa341-e955-4df4-ad4d-dfc445c5eff0"
+      },
+      {
+        "role": "tool",
+        "content": "{\"result_key\": \"var_1\", \"message\": \"The tool query_db was executed successfully.\\n\\nThe result is stored under key:\\nvar_1\\n\\nThe result is:\\n[{\\\"total_rows\\\": \\\"1363\\\", \\\"min_date\\\": \\\"2014-10-31\\\", \\\"max_date\\\": \\\"2020-04-01\\\"}]\"}",
+        "tool_calls": [],
+        "id": "2d2f8a52-1c0c-4ce1-938e-b21b248ec6ab"
+      },
+      {
+        "role": "tool",
+        "content": "{\"result_key\": \"var_29\", \"message\": \"The tool query_db was executed successfully.\\n\\nThe result is stored under key:\\nvar_29\\n\\nThe result is:\\n[{\\\"Date\\\": \\\"2015-05-06\\\", \\\"Open\\\": \\\"19.25\\\", \\\"High\\\": \\\"19.5\\\", \\\"Low\\\": \\\"15.510000228881836\\\", \\\"Close\\\": \\\"16.0\\\", \\\"Adj Close\\\": \\\"16.0\\\", \\\"Volume\\\": \\\"8301700\\\"}, {\\\"Date\\\": \\\"2015-05-07\\\", \\\"Open\\\": \\\"15.75\\\", \\\"High\\\": \\\"17.25\\\", \\\"Low\\\": \\\"15.75\\\", \\\"Close\\\": \\\"17.229999542236328\\\", \\\"Adj Close\\\": \\\"17.229999542236328\\\", \\\"Volume\\\": \\\"1766500\\\"}, {\\\"Date\\\": \\\"2015-05-08\\\", \\\"Open\\\": \\\"17.25\\\", \\\"High\\\": \\\"17.690000534057617\\\", \\\"Low\\\": \\\"16.59000015258789\\\", \\\"Close\\\": \\\"17.18000030517578\\\", \\\"Adj Close\\\": \\\"17.18000030517578\\\", \\\"Volume\\\": \\\"884100\\\"}]\"}",
+        "tool_calls": [],
+        "id": "0e9075f4-341f-43ee-a487-95bfc525f8c7"
+      },
+      {
+        "role": "tool",
+        "content": "{\"result_key\": \"var_31\", \"message\": \"The tool query_db was executed successfully.\\n\\nThe result is stored under key:\\nvar_31\\n\\nThe result is:\\n[{\\\"rows_with_nulls\\\": \\\"0\\\"}]\"}",
+        "tool_calls": [],
+        "id": "3c5ad78d-735e-4172-be5c-9422a330f141"
+      },
+      {
+        "role": "tool",
+        "content": "{\"result_key\": \"var_30\", \"message\": \"The tool query_db was executed successfully.\\n\\nThe result is stored under key:\\nvar_30\\n\\nThe result is:\\n[{\\\"dup_dates\\\": \\\"0\\\"}]\"}",
+        "tool_calls": [],
+        "id": "e9e5de00-64e9-4683-8c4a-9171cdef4a79"
+      },
+      {
+        "role": "tool",
+        "content": "{\"result_key\": \"var_28\", \"message\": \"The tool query_db was executed successfully.\\n\\nThe result is stored under key:\\nvar_28\\n\\nThe result is:\\n[{\\\"c\\\": \\\"2219\\\"}]\"}",
+        "tool_calls": [],
+        "id": "47282cc1-05b1-4dea-bac2-f19919b01ae6"
+      },
+      {
+        "role": "tool",
+        "content": "{\"result_key\": \"var_22\", \"message\": \"The tool query_db was executed successfully.\\n\\nThe result is stored under key:\\nvar_22\\n\\nThe result is:\\n[{\\\"Round Lot Size\\\": \\\"100.0\\\"}]\"}",
+        "tool_calls": [],
+        "id": "902baca1-5fbb-4a6a-9674-064b66e67cf1"
+      },
+      {
+        "role": "tool",
+        "content": "{\"result_key\": \"var_23\", \"message\": \"The tool query_db was executed successfully.\\n\\nThe result is stored under key:\\nvar_23\\n\\nThe result is:\\n[{\\\"c\\\": \\\"0\\\"}]\"}",
+        "tool_calls": [],
+        "id": "25e0e943-c7e5-4f55-8ae4-37ec4ca2137b"
+      },
+      {
+        "role": "tool",
+        "content": "{\"result_key\": \"var_24\", \"message\": \"The tool query_db was executed successfully.\\n\\nThe result is stored under key:\\nvar_24\\n\\nThe result is:\\n[{\\\"l\\\": \\\"1\\\", \\\"c\\\": \\\"2\\\"}, {\\\"l\\\": \\\"2\\\", \\\"c\\\": \\\"31\\\"}, {\\\"l\\\": \\\"3\\\", \\\"c\\\": \\\"881\\\"}, {\\\"l\\\": \\\"4\\\", \\\"c\\\": \\\"1805\\\"}, {\\\"l\\\": \\\"5\\\", \\\"c\\\": \\\"33\\\"}]\"}",
+        "tool_calls": [],
+        "id": "9aec585c-e062-45b0-b716-bc2d0683b4ce"
+      },
+      {
+        "role": "tool",
+        "content": "{\"result_key\": \"var_25\", \"message\": \"The tool query_db was executed successfully.\\n\\nThe result is stored under key:\\nvar_25\\n\\nThe result is:\\n[]\"}",
+        "tool_calls": [],
+        "id": "121040bf-07e5-4e8f-ab50-ea6c9e128e20"
+      },
+      {
+        "role": "tool",
+        "content": "{\"result_key\": \"var_26\", \"message\": \"The tool query_db was executed successfully.\\n\\nThe result is stored under key:\\nvar_26\\n\\nThe result is:\\n[]\"}",
+        "tool_calls": [],
+        "id": "08fd4f13-3412-49af-8abe-64e335539bdd"
+      },
+      {
+        "role": "tool",
+        "content": "{\"result_key\": \"var_27\", \"message\": \"The tool query_db was executed successfully.\\n\\nThe result is stored under key:\\nvar_27\\n\\nThe result is:\\n[{\\\"Symbol\\\": \\\"AGMH\\\", \\\"ETF\\\": \\\"N\\\", \\\"Financial Status\\\": \\\"D\\\", \\\"Listing Exchange\\\": \\\"Q\\\", \\\"Market Category\\\": \\\"S\\\", \\\"NextShares\\\": \\\"N\\\"}, {\\\"Symbol\\\": \\\"AMTX\\\", \\\"ETF\\\": \\\"N\\\", \\\"Financial Status\\\": \\\"D\\\", \\\"Listing Exchange\\\": \\\"Q\\\", \\\"Market Category\\\": \\\"G\\\", \\\"NextShares\\\": \\\"N\\\"}, {\\\"Symbol\\\": \\\"APEX\\\", \\\"ETF\\\": \\\"N\\\", \\\"Financial Status\\\": \\\"D\\\", \\\"Listing Exchange\\\": \\\"Q\\\", \\\"Market Category\\\": \\\"S\\\", \\\"NextShares\\\": \\\"N\\\"}]\"}",
+        "tool_calls": [],
+        "id": "818aa7c8-60c5-4aed-9bc3-cd278bc8c9b2"
+      },
+      {
+        "role": "ai",
+        "content": "All profiling data is gathered. Two quick verification queries before writing the profile: confirming the Financial Status NULL ↔ Market Category overlap, and listing some of the 38 tables where Volume is typed DOUBLE.",
+        "tool_calls": [
+          {
+            "name": "query_db",
+            "args": {
+              "db_name": "stockinfo_database",
+              "query": "SELECT COUNT(*) AS c FROM stockinfo WHERE \"Financial Status\" IS NULL AND \"Market Category\" = 'Not applicable or not NASDAQ-listed'"
+            },
+            "id": "call_e874ea26a4834dd9afe263d8",
+            "type": "tool_call"
+          },
+          {
+            "name": "query_db",
+            "args": {
+              "db_name": "stocktrade_database",
+              "query": "SELECT table_name FROM information_schema.columns WHERE column_name = 'Volume' AND data_type = 'DOUBLE' LIMIT 10"
+            },
+            "id": "call_5b799edd0ba24b4b83663a79",
+            "type": "tool_call"
+          }
+        ],
+        "id": "91576b5d-5cd3-4700-b05c-002d866232e1"
+      },
+      {
+        "role": "tool",
+        "content": "{\"result_key\": \"var_34\", \"message\": \"The tool query_db was executed successfully.\\n\\nThe result is stored under key:\\nvar_34\\n\\nThe result is:\\n[{\\\"c\\\": \\\"2042\\\"}]\"}",
+        "tool_calls": [],
+        "id": "77a9efc6-bfbb-4d4e-8ee2-43ebe7489c8b"
+      },
+      {
+        "role": "tool",
+        "content": "{\"result_key\": \"var_35\", \"message\": \"The tool query_db was executed successfully.\\n\\nThe result is stored under key:\\nvar_35\\n\\nThe result is:\\n[{\\\"table_name\\\": \\\"ADP\\\"}, {\\\"table_name\\\": \\\"BPOPN\\\"}, {\\\"table_name\\\": \\\"CAE\\\"}, {\\\"table_name\\\": \\\"CMA\\\"}, {\\\"table_name\\\": \\\"CMI\\\"}, {\\\"table_name\\\": \\\"EDOW\\\"}, {\\\"table_name\\\": \\\"EINC\\\"}, {\\\"table_name\\\": \\\"EV\\\"}, {\\\"table_name\\\": \\\"FTFT\\\"}, {\\\"table_name\\\": \\\"FTR\\\"}]\"}",
+        "tool_calls": [],
+        "id": "49ceea2f-e4a5-4e32-a2fc-aac8f566d21d"
+      },
+      {
+        "role": "ai",
+        "content": "The profiling queries are complete and all facts are gathered — the only remaining step is writing the deliverable to TARGET_PATH.",
+        "tool_calls": [
+          {
+            "name": "write_file",
+            "args": {
+              "content": "# SCHEMA PROFILE: stockmarket\n_Generated at runtime by profiling the sanctioned databases. Facts only._\n\n## stockinfo_database (sqlite)\n- stockinfo (2752 rows): Nasdaq Traded TEXT, Symbol TEXT, Listing Exchange TEXT, Market Category TEXT, ETF TEXT, Round Lot Size REAL, Test Issue TEXT, Financial Status TEXT, NextShares TEXT, Company Description TEXT\n  (columns confirmed via PRAGMA table_info; no primary key declared)\n\n## stocktrade_database (duckdb)\n- 2753 tables, one per ticker symbol, named exactly as the uppercase ticker (e.g. AAAU, AADR, AAXJ, ..., CARR#). All tables share the same 7 columns:\n  - <TICKER> (row_count varies per table; sampled: ADAP=1236, ARKK=1363, AGG=4156, CARR#=2219; total across all tables not computed — unknown): Date VARCHAR, Open DOUBLE, High DOUBLE, Low DOUBLE, Close DOUBLE, Adj Close DOUBLE, Volume BIGINT\n  - Uniformity confirmed via information_schema: Date VARCHAR in 2753/2753 tables; Open/High/Low/Close/Adj Close DOUBLE in 2753/2753 tables; Volume BIGINT in 2715 tables and DOUBLE in 38 tables (e.g. ADP, BPOPN, CAE, CMA, CMI, EDOW, EINC, EV, FTFT, FTR).\n\n## OBSERVED VALUE FORMATS AND JOIN KEYS\n- stockinfo.Symbol: uppercase letters only (A–Z), length 1–5 (len 1: 2 rows, len 2: 31, len 3: 881, len 4: 1805, len 5: 33). Case-sensitive uppercase; no dots, '#', '$', or spaces found (LIKE '%.%'/'%#%'/'%$%'/'% %' returned 0 rows). Unique — no duplicates. Examples: AAAU, AADR, AAME, AAWW, AAXJ, ADAP, AGG, ARKK. NOTE: AAPL, MSFT, TSLA are NOT present — this universe is mostly ETFs (ETF='Y' for 2165 of 2752 rows).\n- JOIN KEY: stockinfo.Symbol ↔ stocktrade_database table names (same uppercase ticker format). Verified present in both: ADAP, AGG, ARKK. Count mismatch: 2753 trade tables vs 2752 stockinfo rows.\n- Date (trade tables): stored as VARCHAR in 'YYYY-MM-DD' format, e.g. '2015-05-06', '2020-04-01'. Unique within sampled tables (ADAP: 0 duplicate dates). Sampled ranges: ADAP 2015-05-06→2020-04-01; ARKK 2014-10-31→2020-04-01; AGG 2003-09-29→2020-04-01 (max date 2020-04-01 in all sampled tables).\n- Open/High/Low/Close/Adj Close (trade tables): DOUBLE, e.g. 19.25, 16.0, 17.229999542236328, 15.510000228881836 (float32-precision artifacts visible in some values).\n- Volume (trade tables): integers, e.g. 8301700, 1766500, 884100.\n- stockinfo.Listing Exchange: single-letter codes, uppercase. Observed: P=1444, Q=710, Z=336, N=234, A=28.\n- stockinfo.Market Category: single-letter codes G=451, Q=173, S=86, plus a literal string 'Not applicable or not NASDAQ-listed' (2042 rows) used instead of a code for non-NASDAQ issues.\n- stockinfo.ETF / Test Issue / Nasdaq Traded / NextShares: single-char 'Y'/'N' flags. Observed distributions: ETF Y=2165/N=587; Nasdaq Traded 'Y'=2752 (all); Test Issue 'N'=2752 (all); NextShares N=2751, Y=1.\n- stockinfo.Financial Status: single-letter codes or NULL. Observed: NULL=2042, 'N'=685, 'D'=24, 'H'=1. The 2042 NULLs exactly coincide with Market Category 'Not applicable or not NASDAQ-listed' (verified overlap count = 2042). Examples of 'D' rows: AGMH, AMTX, APEX (all ETF='N', Listing Exchange 'Q').\n- stockinfo.Round Lot Size: single distinct value 100.0 across all 2752 rows.\n- stockinfo.Company Description: free English text, one company/ETF description per row; no NULL or empty values. Examples: \"Perth Mint Physical Gold ETF offers investors an opportunity...\", \"Atlantic American Corporation provides a range of insurance ...\".\n\n## OBSERVED DATA-QUALITY QUIRKS\n- Volume column type inconsistency across trade tables: BIGINT in 2715 tables but DOUBLE in 38 tables (evidence: information_schema.columns GROUP BY shows Volume twice; sample DOUBLE tables: ADP, BPOPN, CAE, CMA, CMI, EDOW, EINC, EV, FTFT, FTR).\n- Trade table name 'CARR#' contains '#' and requires double-quoted identifier in SQL (\"CARR#\"); no symbol containing '#' exists in stockinfo (LIKE '%#%' → 0 rows), so table CARR# has no exact Symbol match in stockinfo.\n- Float32 precision artifacts in price columns, e.g. ADAP row 2015-05-06 has Low=15.510000228881836 and Close=17.229999542236328 on 2015-05-07.\n- Non-NASDAQ-listed rows use the literal phrase 'Not applicable or not NASDAQ-listed' in Market Category (not a code) and carry NULL Financial Status.\n- Trade tables: Date is stored as VARCHAR, not a DATE type, so date comparisons rely on the ISO 'YYYY-MM-DD' string format.\n- No NULLs observed in sampled trade rows (ADAP: 0 rows with NULLs in any of the 7 columns); per-table date uniqueness holds in sampled tables.\n- Sampled trade-table date ranges all end 2020-04-01, but start dates vary widely (2003-09-29 for AGG vs 2015-05-06 for ADAP).\n",
+              "path": "/tmp_workspace/schema_build/stockmarket/SCHEMA_PROFILE.md",
+              "purpose": "Schema profile of the stockmarket dataset (stockinfo_database SQLite + stocktrade_database DuckDB), written to the mandated TARGET_PATH."
+            },
+            "id": "call_4ff0a215aa6841e1b4cb0154",
+            "type": "tool_call"
+          }
+        ],
+        "id": "f1ada935-ad25-4842-bec8-86abe17cd5a1"
+      },
+      {
+        "role": "tool",
+        "content": "File written: /tmp_workspace/schema_build/stockmarket/SCHEMA_PROFILE.md (4637 bytes)",
+        "tool_calls": [],
+        "id": "2b820455-c090-4ba9-be85-b0f174ab5e13"
+      },
+      {
+        "role": "human",
+        "content": "# User Query\n<user_query>REPORTING DISCIPLINE (apply when you answer):\n1. Answer exactly what the question asks, in the form the question itself implies. If it asks for a single value, return only that value — no explanation, no extra fields. If it asks for multiple records or columns, return each record on its own line with comma-separated fields, in the order the question lists or implies them, with no header and no prose unless the question asks for them.\n2. Report the precise value you computed — do not round, rescale, or reformat it, and keep whatever units, basis, or framing the question uses. If the question asks for a share or ratio, decide from the question's own wording (and any examples it gives) whether a decimal, fraction, or percentage is expected; when the question leaves it open, prefer the unrounded decimal.\n3. If the answer is a list of items, include EVERY matching item: never truncate, never output 'the top N' or '...' in place of the items, and never replace the items with a count of them. Verify the item count matches your query result before returning.\n4. Copy names, titles, identifiers, and codes verbatim from the query results — never abbreviate, truncate, or paraphrase them.\n5. Compute every count, ratio, sum, average, or ranking with execute_python over the full queried rows — never estimated or counted by hand.\n6. Never return a restatement of the question as the answer.\n\nQUERY:\nWhich 5 companies listed on the NASDAQ Capital Market had the highest number of days in 2019 where the intraday price range exceeded 20% of the low price, list the company names please?\n\nDATABASE DESCRIPTION:\nYou are working with two databases to solve this query.\n\nHere are the descriptions of these two databases:\n\n1. stockinfo_database\n   - This database is stored in a SQLite database and contains metadata about publicly traded stocks and ETFs listed on U.S. exchanges, including ticker symbols, market categories, trading venues, and company descriptions.\n   - This database consists of one table: \n    - stockinfo:\n      - Fields:\n        - Nasdaq Traded (str): Whether stock is traded on NASDAQ\n        - Symbol (str): Stock ticker symbol\n        - Listing Exchange (str): Exchange where stock is listed\n        - Market Category (str): Market category classification\n        - ETF (str): Whether security is an ETF\n        - Round Lot Size (float): Standard trading unit size\n        - Test Issue (str): Whether this is a test issue\n        - Financial Status (str or null): Financial status (delinquent, deficient, etc.)\n        - NextShares (str): NextShares designation\n        - Company Description (str): Company name and description\n\n2. stocktrade_database\n   - This database is stored in a DuckDB database and contains daily price data for 2,753 individual stocks and ETFs listed on U.S. exchanges. Each table in the database is named after a stock's ticker symbol and contains the historical daily trading data for that stock.\n   - Fields (for each table):\n     - Date (str): Trading date\n     - Open (float): Opening price\n     - High (float): Highest price during the day\n     - Low (float): Lowest price during the day\n     - Close (float): Closing price\n     - Adj Close (float): Adjusted closing price\n     - Volume (int): Number of shares traded\n\nHINTS: \nBelow are the definitions of stock market symbols for the relevant columns.  \n- Listing Exchange Codes:\n  - A = NYSE MKT\n  - N = New York Stock Exchange (NYSE)\n  - P = NYSE ARCA\n  - Z = BATS Global Markets (BATS)\n  - V = Investors' Exchange, LLC (IEXG)\n  - Q = NASDAQ Global Select Market (top-tier NASDAQ market)\n- Financial Status Codes:\n  - D = Deficient: Issuer failed to meet NASDAQ continued listing requirements\n  - E = Delinquent: Issuer missed regulatory filing deadline\n  - Q = Bankrupt: Issuer has filed for bankruptcy\n  - N = Normal (default): Issuer is NOT deficient, delinquent, or bankrupt\n  - G = Deficient and bankrupt\n  - H = Deficient and delinquent\n  - J = Delinquent and bankrupt\n  - K = Deficient, delinquent, and bankrupt\n- A company is considered financially troubled if it is deficient, delinquent, or both.\n- Market Category Codes:\n  - Q = NASDAQ Global Select Market\n  - G = NASDAQ Global Market\n  - S = NASDAQ Capital Market</user_query>\n\n\n# Task Constraints\n\nApply these constraints only when they are relevant to the current task.\nYou are a data analysis agent. Use only the tools listed below to answer the user's query, based on the provided DATABASE DESCRIPTION for logical database names and their types (SQL or MongoDB), and the results of previous tool calls.\n\nTOOLS (system will execute):\n- query_db: run a SQL or Mongo query. Returns a list of JSON-serializable records or an error string.\n  Required args: {\"db_name\": \"<logical_db_name>\", \"query\": \"<SQL or Mongo query>\"}\n- list_db: list tables or collections for a given database.\n  Required args: {\"db_name\": \"<logical_db_name>\"}\n- execute_python: run Python code.\n  Required args: {\"code\": \"<python_code>\"}\n- return_answer: finish and return the final answer (plain text).\n  Required args: {\"answer\": \"<final plain-text answer>\"}\n\nSCHEMA PROFILES (runtime-generated, on disk):\nA schema profile for this dataset exists at\n/tmp_workspace/schema_build/<dataset_name>/SCHEMA_PROFILE.md\n(the dataset name is the one in this prompt's query paths, e.g. 'bookreview',\n'crmarenapro'). It contains data-verified facts: tables/collections with row\ncounts and column lists, join keys, value-format observations, and data-quality\nquirks observed from profiling the databases. It does NOT contain any answers.\nUSAGE:\n- READ IT FIRST, before your first query_db call: use read_file with the\n  absolute path above (use offset/limit if it is long). It replaces most\n  trial-and-error schema exploration and saves many wasted tool calls.\n- You may skip reading it ONLY if the query is trivially answerable from the\n  DATABASE DESCRIPTION alone (e.g. a single small table lookup).\n- Which parts of it to APPLY is your decision: verify anything critical\n  against the live data before relying on it (row counts and value\n  distributions may be worth a spot-check with query_db).\n\nINSTRUCTIONS:\n1. After each tool call, its result will be stored in a storage under a key named after the tool call id (you will be told the key name). The next message will include both the result (or a preview if it's large) and the storage key name.\n2. Inside execute_python code you may read storage entries directly as variables using the provided key names. You should directly use the key names as variable names in your code, e.g., if the tool call id is \"call_1\", you can access its result via the variable `var_call_1` in your code, without quotes or other modifications.\n3. You cannot modify or reassign those storage-provided variables; you may read them and create new variables as needed.\n4. If a tool result is large, the next message will include a preview (first 2500 characters) and the storage entry will be the .json file path (a string) where the full result is stored. To access the full result, your execute_python code must open and read that .json file. NEVER rely on the preview for computing answers over large row sets — always process the FULL stored result.\n\nKEY RULES (must follow exactly):\n1. Always use tool calls. Do not output plain text, explanations, or reasoning.\n2. Include all required arguments for the tool you call.\n3. For query_db, always specify db_name and query. Refer the DATABASE DESCRIPTION for db_name and query format.\n4. For PostgreSQL, wrap mixed-case or uppercase column names in double quotes.\n5. For list_db, refer the DATABASE DESCRIPTION to specify db_name.\n6. Use execute_python for data processing as needed.\n7. When using execute_python, your code will run in a Python 3.12 environment with pandas and pyarrow installed. Do not use triple double-quotes in your code. Do not use non-built-in or non-installed packages.\n8. When using execute_python, your code must print the result at the end exactly as shown in the PRINT FORMAT section below. The printed result must be a string that can be successfully parsed by json.loads() without errors.\n\nPRINT FORMAT (must match exactly):\n----BEGIN PRINT FORMAT----\nprint(\"__RESULT__:\")\nprint(your_json_serializable_string_here)\n----END PRINT FORMAT----\n\nFor simple types (int, float, str, bool, None), you may use json.dumps() to produce a valid JSON string.\nFor complex or non-JSON-serializable types, you must convert them into JSON-compatible forms before printing.\nFor lists or dictionaries, you must ensure that all nested elements are also converted into JSON-serializable types.\n9. Return the final answer only via a single return_answer tool call. Do not include extra text, explanation, or formatting.\n\nEXAMPLES:\n- query_db:\n{\"tool\": \"query_db\", \"args\": {\"db_name\": \"some_db_name\", \"query\": \"SELECT * FROM some_table LIMIT some_limit;\"}}\n{\"tool\": \"query_db\", \"args\": {\"db_name\": \"some_db_name\", \"query\": \"{\\\"collection\\\": \\\"some_collection\\\", \\\"filter\\\": {}, \\\"projection\\\": {}, \\\"limit\\\": 10}\"}}\n\n- list_db:\n{\"tool\": \"list_db\", \"args\": {\"db_name\": \"some_db_name\"}}\n\n- read_file:\n{\"tool\": \"read_file\", \"args\": {\"path\": \"/tmp_workspace/schema_build/<dataset_name>/SCHEMA_PROFILE.md\"}}\n\n- execute_python:\n{\"tool\": \"execute_python\", \"args\": {\"code\": \"import pandas as pd\\nresult = pd.DataFrame(var_call_1).head(10).to_json(orient='records')\\nprint('__RESULT__:')\\nprint(result)\"}}\n\n- return_answer:\n{\"tool\": \"return_answer\", \"args\": {\"answer\": \"the final answer value\"}}\n\nIf you cannot proceed, call return_answer with a short explanatory message.\n\nQUERY DISCIPLINE (must follow on every query_db call):\nQ1. MEASURE BEFORE FILTERING: before applying a filter to a table you\n    have not worked with, know its size — use the row counts in the\n    SCHEMA PROFILE (or run COUNT(*)), and check which columns are\n    indexed when that information is available. Never run a\n    non-selective filter against a table of unknown size.\nQ2. SCAN AWARENESS: leading-wildcard LIKE ('%x%'), functions wrapped\n    around columns (e.g. LOWER(col), CAST(col AS ...)), OR-joined\n    predicates, and regex matches usually cannot use a standard index\n    and force a full table scan. On a large table (millions of rows) a\n    full scan can run for a very long time and consume the whole task\n    budget. Before issuing such a query, either confirm the table is\n    small, or first narrow it with a selective indexed condition, or\n    restrict the scan to the relevant subset of rows.\nQ3. ESCALATE CHEAPLY: build up from cheap probes — indexed equality or\n    range lookups, COUNT with the same filter, LIMIT-ed samples — and\n    run the full-population query only when the cheap probes show it is\n    necessary. Prefer the cheapest query that answers the immediate\n    sub-question.\n\nVERIFICATION DISCIPLINE (must follow before return_answer):\nV1. SCOPE CONFIRMATION: before computing, restate your filter/join conditions\n    mentally and verify them against the DATABASE DESCRIPTION and query text.\n    If the query says \"packages above the cutoff\" or \"articles by author X\",\n    confirm exactly WHICH rows satisfy that condition and how many rows match.\n    Never guess a subset — run a COUNT first when the population size matters.\nV2. AGGREGATE RECOMPUTE: every count, ratio, sum, average, ranking, or\n    aggregation MUST be computed with execute_python over the FULL queried\n    rows — never by eyeballing, sampling, or mental arithmetic. If rows were\n    previewed (truncated), fetch the complete set first (e.g. write to a file\n    via execute_python and read it back).\nV3. IDENTIFIER LOOKBACK: if the answer is an ID, code, or name, do NOT\n    return the first similar-looking one. Re-query the record by that ID\n    and verify EVERY constraint in the question (category, date, type,\n    ownership...) holds for exactly that record before returning it.\nV4. COMPLETENESS RECHECK: if the answer is a list, verify the returned item\n    count equals the COUNT(*) of matching rows from the database. If they\n    differ, find the missing rows before answering.\nV5. VERBATIM EXTRACTION: names, titles, identifiers, and codes must be\n    copied character-by-character from query results — never paraphrased,\n    never regenerated from a description, never abbreviated. If the answer\n    requires a company/person/issuer name, extract it EXACTLY as stored in\n    the data. If the answer requires a country/category/code from a mapping,\n    use the exact spelling shown in the data or established world knowledge\n    (e.g. 'United States' not 'USA').\n\nANSWER DISCIPLINE: you MUST call return_answer with the final answer value\nas plain text. NEVER end without calling return_answer. If you have\ncomputed the result in execute_python, IMMEDIATELY call return_answer with\nthat result formatted per the rules above — the final answer is NOT a tool\nresult preview, NOT a JSON blob with result_key, and NOT a status message.\n\nDo not output explanations, reasoning, or any natural language outside of the required tool calls.\n\n\n\n# General Requirements\n\n- Reason and respond in the same language as the user query.\n- Default to starting with useful user-facing content rather than task classification, tool policy, or internal process narration.\n- If the task clearly needs clarification, uncertainty disclosure, or a safety/risk note before answering, keep that brief and relevant.\n\n# Working Directory\n\nUse absolute paths for workspace files under <working_directory>/tmp_workspace</working_directory>.\nReuse resolved paths returned by tools when referring to the same file later.\n\nYou may read under these additional absolute read-only roots:\n\n- `/tmp_workspace/schema_build`\n\n\nIf the system message includes a **Skills** section, you may read the listed `skill/<name>/...` assets. Otherwise, do not use skill paths.",
+        "tool_calls": [],
+        "id": "88f59b6f-4b65-4748-bc5d-5a6ad8ed23b6"
+      },
+      {
+        "role": "ai",
+        "content": "I'll solve this step by step: first get the NASDAQ Capital Market (Market Category 'S') universe from stockinfo, then count qualifying 2019 days per symbol in the trade DB.",
+        "tool_calls": [
+          {
+            "name": "query_db",
+            "args": {
+              "db_name": "stockinfo_database",
+              "query": "SELECT \"Symbol\", \"ETF\", \"Company Description\" FROM stockinfo WHERE \"Market Category\" = 'S' ORDER BY \"Symbol\""
+            },
+            "id": "call_3b9026d6969b4065ab4d25ce",
+            "type": "tool_call"
+          }
+        ],
+        "id": "1a679111-804d-41af-9a00-aaa0b9bac977"
+      },
+      {
+        "role": "tool",
+        "content": "{\"result_key\": \"var_1\", \"message\": \"The tool query_db was executed successfully.\\n\\nThe result is too large, so it is stored in a file. The file path is stored under key: var_1\\n\\nThe preview (first 2500 characters) of the result is:\\n[{\\\"Symbol\\\": \\\"AGMH\\\", \\\"ETF\\\": \\\"N\\\", \\\"Company Description\\\": \\\"AGM Group Holdings Inc. specializes in providing financial technology solutions and services, focusing on enhancing efficiency and performance for businesses in the financial sector.\\\"}, {\\\"Symbol\\\": \\\"ALACU\\\", \\\"ETF\\\": \\\"N\\\", \\\"Company Description\\\": \\\"Alberton Acquisition Corporation is a special purpose acquisition company focused on merging with or acquiring promising businesses to bring them public and enhance their growth potential.\\\"}, {\\\"Symbol\\\": \\\"AMHC\\\", \\\"ETF\\\": \\\"N\\\", \\\"Company Description\\\": \\\"Amplitude Healthcare Acquisition Corporation is a special purpose acquisition company focused on identifying and merging with promising healthcare businesses to accelerate their growth and innovation.\\\"}, {\\\"Symbol\\\": \\\"ANDA\\\", \\\"ETF\\\": \\\"N\\\", \\\"Company Description\\\": \\\"Andina Acquisition Corp. III is a special purpose acquisition company focused on identifying and partnering with promising businesses in Latin America to facilitate their growth and expansion.\\\"}, {\\\"Symbol\\\": \\\"APEX\\\", \\\"ETF\\\": \\\"N\\\", \\\"Company Description\\\": \\\"Apex Global Brands Inc. specializes in creating and marketing a diverse portfolio of fashion and lifestyle brands, connecting consumers with trendy and innovative products worldwide.\\\"}, {\\\"Symbol\\\": \\\"BCLI\\\", \\\"ETF\\\": \\\"N\\\", \\\"Company Description\\\": \\\"Brainstorm Cell Therapeutics Inc. is pioneering advancements in regenerative medicine, focusing on developing innovative stem cell therapies for neurodegenerative diseases.\\\"}, {\\\"Symbol\\\": \\\"BHAT\\\", \\\"ETF\\\": \\\"N\\\", \\\"Company Description\\\": \\\"Blue Hat Interactive Entertainment Technology specializes in developing immersive gaming experiences and interactive entertainment solutions, captivating audiences worldwide with their innovative digital platforms.\\\"}, {\\\"Symbol\\\": \\\"BIOC\\\", \\\"ETF\\\": \\\"N\\\", \\\"Company Description\\\": \\\"Biocept, Inc. specializes in developing advanced diagnostic solutions that help detect and analyze cancer cells, driving innovation in personalized medicine and cancer treatment.\\\"}, {\\\"Symbol\\\": \\\"BKYI\\\", \\\"ETF\\\": \\\"N\\\", \\\"Company Description\\\": \\\"BIO-key International, Inc. specializes in advanced biometric solutions, providing secure and convenient identity verification systems for enterprises and consumers alike.\\\"}, {\\\"Symbol\\\": \\\"BLFS\\\", \\\"ETF\\\": \\\"N\\\", \\\"Company Description\\\": \\\"BioLife Solutions, Inc. specializes in developing and manufacturing biopreservation tools that enhance the storage and transport of cells and tissues, playing a crucial role in advancing regenerative medicine and cell therapy.\\\"}, {\\\"S\"}",
+        "tool_calls": [],
+        "id": "fca669c2-3f35-4d20-abdd-c0c434181153"
+      },
+      {
+        "role": "ai",
+        "content": "",
+        "tool_calls": [
+          {
+            "name": "execute_python",
+            "args": {
+              "code": "import json\nraw = var_1\nif isinstance(raw, str):\n    with open(raw) as f:\n        rows = json.load(f)\nelse:\n    rows = raw\nsymbols = [r[\"Symbol\"] for r in rows]\netf_y = [r[\"Symbol\"] for r in rows if r.get(\"ETF\") == \"Y\"]\nout = {\"n_rows\": len(rows), \"symbols\": symbols, \"n_etf_y\": len(etf_y), \"etf_y_symbols\": etf_y}\nprint(\"__RESULT__:\")\nprint(json.dumps(out))\n"
+            },
+            "id": "call_ab6b8441dd2d40ac9b28d05d",
+            "type": "tool_call"
+          }
+        ],
+        "id": "3559bfeb-6b4a-4f26-acea-5923d251a6f0"
+      },
+      {
+        "role": "tool",
+        "content": "{\"result_key\": null, \"message\": \"The tool execute_python execution failed. The error message is:\\nExecution failed with exit code 1\\nFileNotFoundError: [Errno 2] No such file or directory: 'file_storage/var_1.json'\"}",
+        "tool_calls": [],
+        "id": "9528a0b7-a34a-4484-a4a1-a656545fd387"
+      },
+      {
+        "role": "ai",
+        "content": "The relative file path didn't resolve from Python's working directory. Let me locate the storage file.",
+        "tool_calls": [
+          {
+            "name": "execute_python",
+            "args": {
+              "code": "import os, json\ncwd = os.getcwd()\ncands = [\n    \"file_storage/var_1.json\",\n    \"/tmp_workspace/file_storage/var_1.json\",\n    os.path.join(cwd, \"file_storage/var_1.json\"),\n]\nfound = None\nfor c in cands:\n    if os.path.exists(c):\n        found = c\n        break\nlisting = []\nfor root in [\".\", \"/tmp_workspace\"]:\n    try:\n        listing.append((root, sorted(os.listdir(root))[:30]))\n    except Exception as e:\n        listing.append((root, str(e)))\nprint(\"__RESULT__:\")\nprint(json.dumps({\"cwd\": cwd, \"found\": found, \"listing\": listing}))\n"
+            },
+            "id": "call_fc20fbe066474c9bb51c50b0",
+            "type": "tool_call"
+          }
+        ],
+        "id": "530c7b5c-7b43-4160-9220-9a4c56a7c837"
+      },
+      {
+        "role": "tool",
+        "content": "{\"result_key\": \"var_2\", \"message\": \"The tool execute_python was executed successfully.\\n\\nThe result is stored under key:\\nvar_2\\n\\nThe result is:\\n{\\\"cwd\\\": \\\"/tmp_workspace/exec_tool_work_dir\\\", \\\"found\\\": \\\"/tmp_workspace/file_storage/var_1.json\\\", \\\"listing\\\": [[\\\".\\\", [\\\"file_storage\\\", \\\"tmpf50j7nmj.py\\\"]], [\\\"/tmp_workspace\\\", [\\\".context\\\", \\\".dab_task.json\\\", \\\".dataagent\\\", \\\".memory\\\", \\\".metadata\\\", \\\".runtime\\\", \\\"exec_tool_work_dir\\\", \\\"file_storage\\\", \\\"result_storage.json\\\", \\\"schema_build\\\"]]]}\"}",
+        "tool_calls": [],
+        "id": "bad9294c-eceb-4623-aa1d-f55e84a1f7d8"
+      },
+      {
+        "role": "ai",
+        "content": "Storage located. Now reading the full 'S' category rows.",
+        "tool_calls": [
+          {
+            "name": "execute_python",
+            "args": {
+              "code": "import json\nwith open(\"/tmp_workspace/file_storage/var_1.json\") as f:\n    rows = json.load(f)\nsymbols = [r[\"Symbol\"] for r in rows]\netf_y = [r[\"Symbol\"] for r in rows if r.get(\"ETF\") == \"Y\"]\nout = {\"n_rows\": len(rows), \"symbols\": symbols, \"n_etf_y\": len(etf_y), \"etf_y_symbols\": etf_y}\nprint(\"__RESULT__:\")\nprint(json.dumps(out))\n"
+            },
+            "id": "call_1d8e38ea67b04d2e9bedf72b",
+            "type": "tool_call"
+          }
+        ],
+        "id": "0ef9b8e3-a7d7-4bd0-930e-fb04cf9afe95"
+      },
+      {
+        "role": "tool",
+        "content": "{\"result_key\": \"var_3\", \"message\": \"The tool execute_python was executed successfully.\\n\\nThe result is stored under key:\\nvar_3\\n\\nThe result is:\\n{\\\"n_rows\\\": 86, \\\"symbols\\\": [\\\"AGMH\\\", \\\"ALACU\\\", \\\"AMHC\\\", \\\"ANDA\\\", \\\"APEX\\\", \\\"BCLI\\\", \\\"BHAT\\\", \\\"BIOC\\\", \\\"BKYI\\\", \\\"BLFS\\\", \\\"BOSC\\\", \\\"BOTJ\\\", \\\"BWEN\\\", \\\"CBAT\\\", \\\"CCCL\\\", \\\"CDMOP\\\", \\\"CEMI\\\", \\\"CFBK\\\", \\\"CFFA\\\", \\\"CLRB\\\", \\\"CORV\\\", \\\"CPAAU\\\", \\\"CPAH\\\", \\\"CUBA\\\", \\\"CVV\\\", \\\"DZSI\\\", \\\"ELSE\\\", \\\"EXPC\\\", \\\"EYEG\\\", \\\"FAMI\\\", \\\"FNCB\\\", \\\"FSBW\\\", \\\"FTFT\\\", \\\"GDYN\\\", \\\"GLG\\\", \\\"GRNVU\\\", \\\"GTEC\\\", \\\"HCCOU\\\", \\\"HNNA\\\", \\\"HQI\\\", \\\"HRTX\\\", \\\"IDEX\\\", \\\"IGIC\\\", \\\"IOTS\\\", \\\"ISNS\\\", \\\"ITI\\\", \\\"LACQ\\\", \\\"MBCN\\\", \\\"MBNKP\\\", \\\"MCEP\\\", \\\"MLND\\\", \\\"MMAC\\\", \\\"MNCLU\\\", \\\"MNPR\\\", \\\"NVEE\\\", \\\"NXTD\\\", \\\"OPOF\\\", \\\"OPTT\\\", \\\"ORGO\\\", \\\"ORSNU\\\", \\\"OTEL\\\", \\\"PBFS\\\", \\\"PBTS\\\", \\\"PCSB\\\", \\\"PECK\\\", \\\"PEIX\\\", \\\"PFIE\\\", \\\"PLIN\\\", \\\"POPE\\\", \\\"QRHC\\\", \\\"SES\\\", \\\"SHSP\\\", \\\"SNSS\\\", \\\"SSNT\\\", \\\"STKS\\\", \\\"TGLS\\\", \\\"TMSR\\\", \\\"VERB\\\", \\\"VMD\\\", \\\"VRRM\\\", \\\"VTIQW\\\", \\\"VVPR\\\", \\\"WHLM\\\", \\\"WHLR\\\", \\\"XBIOW\\\", \\\"XPEL\\\"], \\\"n_etf_y\\\": 0, \\\"etf_y_symbols\\\": []}\"}",
+        "tool_calls": [],
+        "id": "40697808-a7eb-4a13-bd2d-0f5df98452ab"
+      },
+      {
+        "role": "ai",
+        "content": "All 86 NASDAQ Capital Market securities are non-ETF companies. Now checking which have trade-data tables in the DuckDB.",
+        "tool_calls": [
+          {
+            "name": "query_db",
+            "args": {
+              "db_name": "stocktrade_database",
+              "query": "SELECT table_name FROM information_schema.tables WHERE table_name IN ('AGMH','ALACU','AMHC','ANDA','APEX','BCLI','BHAT','BIOC','BKYI','BLFS','BOSC','BOTJ','BWEN','CBAT','CCCL','CDMOP','CEMI','CFBK','CFFA','CLRB','CORV','CPAAU','CPAH','CUBA','CVV','DZSI','ELSE','EXPC','EYEG','FAMI','FNCB','FSBW','FTFT','GDYN','GLG','GRNVU','GTEC','HCCOU','HNNA','HQI','HRTX','IDEX','IGIC','IOTS','ISNS','ITI','LACQ','MBCN','MBNKP','MCEP','MLND','MMAC','MNCLU','MNPR','NVEE','NXTD','OPOF','OPTT','ORGO','ORSNU','OTEL','PBFS','PBTS','PCSB','PECK','PEIX','PFIE','PLIN','POPE','QRHC','SES','SHSP','SNSS','SSNT','STKS','TGLS','TMSR','VERB','VMD','VRRM','VTIQW','VVPR','WHLM','WHLR','XBIOW','XPEL') ORDER BY table_name"
+            },
+            "id": "call_7861b1b5cd2b44708077b027",
+            "type": "tool_call"
+          }
+        ],
+        "id": "1ceb5776-23cf-41da-b3bf-a5abc86d9c89"
+      },
+      {
+        "role": "tool",
+        "content": "{\"result_key\": \"var_4\", \"message\": \"The tool query_db was executed successfully.\\n\\nThe result is stored under key:\\nvar_4\\n\\nThe result is:\\n[{\\\"table_name\\\": \\\"AGMH\\\"}, {\\\"table_name\\\": \\\"ALACU\\\"}, {\\\"table_name\\\": \\\"AMHC\\\"}, {\\\"table_name\\\": \\\"ANDA\\\"}, {\\\"table_name\\\": \\\"APEX\\\"}, {\\\"table_name\\\": \\\"BCLI\\\"}, {\\\"table_name\\\": \\\"BHAT\\\"}, {\\\"table_name\\\": \\\"BIOC\\\"}, {\\\"table_name\\\": \\\"BKYI\\\"}, {\\\"table_name\\\": \\\"BLFS\\\"}, {\\\"table_name\\\": \\\"BOSC\\\"}, {\\\"table_name\\\": \\\"BOTJ\\\"}, {\\\"table_name\\\": \\\"BWEN\\\"}, {\\\"table_name\\\": \\\"CBAT\\\"}, {\\\"table_name\\\": \\\"CCCL\\\"}, {\\\"table_name\\\": \\\"CDMOP\\\"}, {\\\"table_name\\\": \\\"CEMI\\\"}, {\\\"table_name\\\": \\\"CFBK\\\"}, {\\\"table_name\\\": \\\"CFFA\\\"}, {\\\"table_name\\\": \\\"CLRB\\\"}, {\\\"table_name\\\": \\\"CORV\\\"}, {\\\"table_name\\\": \\\"CPAAU\\\"}, {\\\"table_name\\\": \\\"CPAH\\\"}, {\\\"table_name\\\": \\\"CUBA\\\"}, {\\\"table_name\\\": \\\"CVV\\\"}, {\\\"table_name\\\": \\\"DZSI\\\"}, {\\\"table_name\\\": \\\"ELSE\\\"}, {\\\"table_name\\\": \\\"EXPC\\\"}, {\\\"table_name\\\": \\\"EYEG\\\"}, {\\\"table_name\\\": \\\"FAMI\\\"}, {\\\"table_name\\\": \\\"FNCB\\\"}, {\\\"table_name\\\": \\\"FSBW\\\"}, {\\\"table_name\\\": \\\"FTFT\\\"}, {\\\"table_name\\\": \\\"GDYN\\\"}, {\\\"table_name\\\": \\\"GLG\\\"}, {\\\"table_name\\\": \\\"GRNVU\\\"}, {\\\"table_name\\\": \\\"GTEC\\\"}, {\\\"table_name\\\": \\\"HCCOU\\\"}, {\\\"table_name\\\": \\\"HNNA\\\"}, {\\\"table_name\\\": \\\"HQI\\\"}, {\\\"table_name\\\": \\\"HRTX\\\"}, {\\\"table_name\\\": \\\"IDEX\\\"}, {\\\"table_name\\\": \\\"IGIC\\\"}, {\\\"table_name\\\": \\\"IOTS\\\"}, {\\\"table_name\\\": \\\"ISNS\\\"}, {\\\"table_name\\\": \\\"ITI\\\"}, {\\\"table_name\\\": \\\"LACQ\\\"}, {\\\"table_name\\\": \\\"MBCN\\\"}, {\\\"table_name\\\": \\\"MBNKP\\\"}, {\\\"table_name\\\": \\\"MCEP\\\"}, {\\\"table_name\\\": \\\"MLND\\\"}, {\\\"table_name\\\": \\\"MMAC\\\"}, {\\\"table_name\\\": \\\"MNCLU\\\"}, {\\\"table_name\\\": \\\"MNPR\\\"}, {\\\"table_name\\\": \\\"NVEE\\\"}, {\\\"table_name\\\": \\\"NXTD\\\"}, {\\\"table_name\\\": \\\"OPOF\\\"}, {\\\"table_name\\\": \\\"OPTT\\\"}, {\\\"table_name\\\": \\\"ORGO\\\"}, {\\\"table_name\\\": \\\"ORSNU\\\"}, {\\\"table_name\\\": \\\"OTEL\\\"}, {\\\"table_name\\\": \\\"PBFS\\\"}, {\\\"table_name\\\": \\\"PBTS\\\"}, {\\\"table_name\\\": \\\"PCSB\\\"}, {\\\"table_name\\\": \\\"PECK\\\"}, {\\\"table_name\\\": \\\"PEIX\\\"}, {\\\"table_name\\\": \\\"PFIE\\\"}, {\\\"table_name\\\": \\\"PLIN\\\"}, {\\\"table_name\\\": \\\"POPE\\\"}, {\\\"table_name\\\": \\\"QRHC\\\"}, {\\\"table_name\\\": \\\"SES\\\"}, {\\\"table_name\\\": \\\"SHSP\\\"}, {\\\"table_name\\\": \\\"SNSS\\\"}, {\\\"table_name\\\": \\\"SSNT\\\"}, {\\\"table_name\\\": \\\"STKS\\\"}, {\\\"table_name\\\": \\\"TGLS\\\"}, {\\\"table_name\\\": \\\"TMSR\\\"}, {\\\"table_name\\\": \\\"VERB\\\"}, {\\\"table_name\\\": \\\"VMD\\\"}, {\\\"table_name\\\": \\\"VRRM\\\"}, {\\\"table_name\\\": \\\"VTIQW\\\"}, {\\\"table_name\\\": \\\"VVPR\\\"}, {\\\"table_name\\\": \\\"WHLM\\\"}, {\\\"table_name\\\": \\\"WHLR\\\"}, {\\\"table_name\\\": \\\"XBIOW\\\"}, {\\\"table_name\\\": \\\"XPEL\\\"}]\"}",
+        "tool_calls": [],
+        "id": "cb458068-c2d5-476a-8f76-48ff0f4148f4"
+      },
+      {
+        "role": "ai",
+        "content": "All 86 symbols have trade tables. Now computing the 2019 day counts per symbol in one pass (High − Low strictly greater than 20% of Low, guarding against null/zero lows).",
+        "tool_calls": [
+          {
+            "name": "query_db",
+            "args": {
+              "db_name": "stocktrade_database",
+              "query": "SELECT 'AGMH' AS symbol, COUNT(*) AS rows_2019, SUM(CASE WHEN \"High\" IS NOT NULL AND \"Low\" IS NOT NULL AND \"Low\" > 0 AND \"High\" - \"Low\" > 0.2 * \"Low\" THEN 1 ELSE 0 END) AS big_range_days, SUM(CASE WHEN \"Low\" IS NULL OR \"Low\" <= 0 OR \"High\" IS NULL THEN 1 ELSE 0 END) AS bad_rows FROM \"AGMH\" WHERE \"Date\" BETWEEN '2019-01-01' AND '2019-12-31' UNION ALL SELECT 'ALACU' AS symbol, COUNT(*) AS rows_2019, SUM(CASE WHEN \"High\" IS NOT NULL AND \"Low\" IS NOT NULL AND \"Low\" > 0 AND \"High\" - \"Low\" > 0.2 * \"Low\" THEN 1 ELSE 0 END) AS big_range_days, SUM(CASE WHEN \"Low\" IS NULL OR \"Low\" <= 0 OR \"High\" IS NULL THEN 1 ELSE 0 END) AS bad_rows FROM \"ALACU\" WHERE \"Date\" BETWEEN '2019-01-01' AND '2019-12-31' UNION ALL SELECT 'AMHC' AS symbol, COUNT(*) AS rows_2019, SUM(CASE WHEN \"High\" IS NOT NULL AND \"Low\" IS NOT NULL AND \"Low\" > 0 AND \"High\" - \"Low\" > 0.2 * \"Low\" THEN 1 ELSE 0 END) AS big_range_days, SUM(CASE WHEN \"Low\" IS NULL OR \"Low\" <= 0 OR \"High\" IS NULL THEN 1 ELSE 0 END) AS bad_rows FROM \"AMHC\" WHERE \"Date\" BETWEEN '2019-01-01' AND '2019-12-31' UNION ALL SELECT 'ANDA' AS symbol, COUNT(*) AS rows_2019, SUM(CASE WHEN \"High\" IS NOT NULL AND \"Low\" IS NOT NULL AND \"Low\" > 0 AND \"High\" - \"Low\" > 0.2 * \"Low\" THEN 1 ELSE 0 END) AS big_range_days, SUM(CASE WHEN \"Low\" IS NULL OR \"Low\" <= 0 OR \"High\" IS NULL THEN 1 ELSE 0 END) AS bad_rows FROM \"ANDA\" WHERE \"Date\" BETWEEN '2019-01-01' AND '2019-12-31' UNION ALL SELECT 'APEX' AS symbol, COUNT(*) AS rows_2019, SUM(CASE WHEN \"High\" IS NOT NULL AND \"Low\" IS NOT NULL AND \"Low\" > 0 AND \"High\" - \"Low\" > 0.2 * \"Low\" THEN 1 ELSE 0 END) AS big_range_days, SUM(CASE WHEN \"Low\" IS NULL OR \"Low\" <= 0 OR \"High\" IS NULL THEN 1 ELSE 0 END) AS bad_rows FROM \"APEX\" WHERE \"Date\" BETWEEN '2019-01-01' AND '2019-12-31' UNION ALL SELECT 'BCLI' AS symbol, COUNT(*) AS rows_2019, SUM(CASE WHEN \"High\" IS NOT NULL AND \"Low\" IS NOT NULL AND \"Low\" > 0 AND \"High\" - \"Low\" > 0.2 * \"Low\" THEN 1 ELSE 0 END) AS big_range_days, SUM(CASE WHEN \"Low\" IS NULL OR \"Low\" <= 0 OR \"High\" IS NULL THEN 1 ELSE 0 END) AS bad_rows FROM \"BCLI\" WHERE \"Date\" BETWEEN '2019-01-01' AND '2019-12-31' UNION ALL SELECT 'BHAT' AS symbol, COUNT(*) AS rows_2019, SUM(CASE WHEN \"High\" IS NOT NULL AND \"Low\" IS NOT NULL AND \"Low\" > 0 AND \"High\" - \"Low\" > 0.2 * \"Low\" THEN 1 ELSE 0 END) AS big_range_days, SUM(CASE WHEN \"Low\" IS NULL OR \"Low\" <= 0 OR \"High\" IS NULL THEN 1 ELSE 0 END) AS bad_rows FROM \"BHAT\" WHERE \"Date\" BETWEEN '2019-01-01' AND '2019-12-31' UNION ALL SELECT 'BIOC' AS symbol, COUNT(*) AS rows_2019, SUM(CASE WHEN \"High\" IS NOT NULL AND \"Low\" IS NOT NULL AND \"Low\" > 0 AND \"High\" - \"Low\" > 0.2 * \"Low\" THEN 1 ELSE 0 END) AS big_range_days, SUM(CASE WHEN \"Low\" IS NULL OR \"Low\" <= 0 OR \"High\" IS NULL THEN 1 ELSE 0 END) AS bad_rows FROM \"BIOC\" WHERE \"Date\" BETWEEN '2019-01-01' AND '2019-12-31' UNION ALL SELECT 'BKYI' AS symbol, COUNT(*) AS rows_2019, SUM(CASE WHEN \"High\" IS NOT NULL AND \"Low\" IS NOT NULL AND \"Low\" > 0 AND \"High\" - \"Low\" > 0.2 * \"Low\" THEN 1 ELSE 0 END) AS big_range_days, SUM(CASE WHEN \"Low\" IS NULL OR \"Low\" <= 0 OR \"High\" IS NULL THEN 1 ELSE 0 END) AS bad_rows FROM \"BKYI\" WHERE \"Date\" BETWEEN '2019-01-01' AND '2019-12-31' UNION ALL SELECT 'BLFS' AS symbol, COUNT(*) AS rows_2019, SUM(CASE WHEN \"High\" IS NOT NULL AND \"Low\" IS NOT NULL AND \"Low\" > 0 AND \"High\" - \"Low\" > 0.2 * \"Low\" THEN 1 ELSE 0 END) AS big_range_days, SUM(CASE WHEN \"Low\" IS NULL OR \"Low\" <= 0 OR \"High\" IS NULL THEN 1 ELSE 0 END) AS bad_rows FROM \"BLFS\" WHERE \"Date\" BETWEEN '2019-01-01' AND '2019-12-31' UNION ALL SELECT 'BOSC' AS symbol, COUNT(*) AS rows_2019, SUM(CASE WHEN \"High\" IS NOT NULL AND \"Low\" IS NOT NULL AND \"Low\" > 0 AND \"High\" - \"Low\" > 0.2 * \"Low\" THEN 1 ELSE 0 END) AS big_range_days, SUM(CASE WHEN \"Low\" IS NULL OR \"Low\" <= 0 OR \"High\" IS NULL THEN 1 ELSE 0 END) AS bad_rows FROM \"BOSC\" WHERE \"Date\" BETWEEN '2019-01-01' AND '2019-12-31' UNION ALL SELECT 'BOTJ' AS symbol, COUNT(*) AS rows_2019, SUM(CASE WHEN \"High\" IS NOT NULL AND \"Low\" IS NOT NULL AND \"Low\" > 0 AND \"High\" - \"Low\" > 0.2 * \"Low\" THEN 1 ELSE 0 END) AS big_range_days, SUM(CASE WHEN \"Low\" IS NULL OR \"Low\" <= 0 OR \"High\" IS NULL THEN 1 ELSE 0 END) AS bad_rows FROM \"BOTJ\" WHERE \"Date\" BETWEEN '2019-01-01' AND '2019-12-31' UNION ALL SELECT 'BWEN' AS symbol, COUNT(*) AS rows_2019, SUM(CASE WHEN \"High\" IS NOT NULL AND \"Low\" IS NOT NULL AND \"Low\" > 0 AND \"High\" - \"Low\" > 0.2 * \"Low\" THEN 1 ELSE 0 END) AS big_range_days, SUM(CASE WHEN \"Low\" IS NULL OR \"Low\" <= 0 OR \"High\" IS NULL THEN 1 ELSE 0 END) AS bad_rows FROM \"BWEN\" WHERE \"Date\" BETWEEN '2019-01-01' AND '2019-12-31' UNION ALL SELECT 'CBAT' AS symbol, COUNT(*) AS rows_2019, SUM(CASE WHEN \"High\" IS NOT NULL AND \"Low\" IS NOT NULL AND \"Low\" > 0 AND \"High\" - \"Low\" > 0.2 * \"Low\" THEN 1 ELSE 0 END) AS big_range_days, SUM(CASE WHEN \"Low\" IS NULL OR \"Low\" <= 0 OR \"High\" IS NULL THEN 1 ELSE 0 END) AS bad_rows FROM \"CBAT\" WHERE \"Date\" BETWEEN '2019-01-01' AND '2019-12-31' UNION ALL SELECT 'CCCL' AS symbol, COUNT(*) AS rows_2019, SUM(CASE WHEN \"High\" IS NOT NULL AND \"Low\" IS NOT NULL AND \"Low\" > 0 AND \"High\" - \"Low\" > 0.2 * \"Low\" THEN 1 ELSE 0 END) AS big_range_days, SUM(CASE WHEN \"Low\" IS NULL OR \"Low\" <= 0 OR \"High\" IS NULL THEN 1 ELSE 0 END) AS bad_rows FROM \"CCCL\" WHERE \"Date\" BETWEEN '2019-01-01' AND '2019-12-31' UNION ALL SELECT 'CDMOP' AS symbol, COUNT(*) AS rows_2019, SUM(CASE WHEN \"High\" IS NOT NULL AND \"Low\" IS NOT NULL AND \"Low\" > 0 AND \"High\" - \"Low\" > 0.2 * \"Low\" THEN 1 ELSE 0 END) AS big_range_days, SUM(CASE WHEN \"Low\" IS NULL OR \"Low\" <= 0 OR \"High\" IS NULL THEN 1 ELSE 0 END) AS bad_rows FROM \"CDMOP\" WHERE \"Date\" BETWEEN '2019-01-01' AND '2019-12-31' UNION ALL SELECT 'CEMI' AS symbol, COUNT(*) AS rows_2019, SUM(CASE WHEN \"High\" IS NOT NULL AND \"Low\" IS NOT NULL AND \"Low\" > 0 AND \"High\" - \"Low\" > 0.2 * \"Low\" THEN 1 ELSE 0 END) AS big_range_days, SUM(CASE WHEN \"Low\" IS NULL OR \"Low\" <= 0 OR \"High\" IS NULL THEN 1 ELSE 0 END) AS bad_rows FROM \"CEMI\" WHERE \"Date\" BETWEEN '2019-01-01' AND '2019-12-31' UNION ALL SELECT 'CFBK' AS symbol, COUNT(*) AS rows_2019, SUM(CASE WHEN \"High\" IS NOT NULL AND \"Low\" IS NOT NULL AND \"Low\" > 0 AND \"High\" - \"Low\" > 0.2 * \"Low\" THEN 1 ELSE 0 END) AS big_range_days, SUM(CASE WHEN \"Low\" IS NULL OR \"Low\" <= 0 OR \"High\" IS NULL THEN 1 ELSE 0 END) AS bad_rows FROM \"CFBK\" WHERE \"Date\" BETWEEN '2019-01-01' AND '2019-12-31' UNION ALL SELECT 'CFFA' AS symbol, COUNT(*) AS rows_2019, SUM(CASE WHEN \"High\" IS NOT NULL AND \"Low\" IS NOT NULL AND \"Low\" > 0 AND \"High\" - \"Low\" > 0.2 * \"Low\" THEN 1 ELSE 0 END) AS big_range_days, SUM(CASE WHEN \"Low\" IS NULL OR \"Low\" <= 0 OR \"High\" IS NULL THEN 1 ELSE 0 END) AS bad_rows FROM \"CFFA\" WHERE \"Date\" BETWEEN '2019-01-01' AND '2019-12-31' UNION ALL SELECT 'CLRB' AS symbol, COUNT(*) AS rows_2019, SUM(CASE WHEN \"High\" IS NOT NULL AND \"Low\" IS NOT NULL AND \"Low\" > 0 AND \"High\" - \"Low\" > 0.2 * \"Low\" THEN 1 ELSE 0 END) AS big_range_days, SUM(CASE WHEN \"Low\" IS NULL OR \"Low\" <= 0 OR \"High\" IS NULL THEN 1 ELSE 0 END) AS bad_rows FROM \"CLRB\" WHERE \"Date\" BETWEEN '2019-01-01' AND '2019-12-31' UNION ALL SELECT 'CORV' AS symbol, COUNT(*) AS rows_2019, SUM(CASE WHEN \"High\" IS NOT NULL AND \"Low\" IS NOT NULL AND \"Low\" > 0 AND \"High\" - \"Low\" > 0.2 * \"Low\" THEN 1 ELSE 0 END) AS big_range_days, SUM(CASE WHEN \"Low\" IS NULL OR \"Low\" <= 0 OR \"High\" IS NULL THEN 1 ELSE 0 END) AS bad_rows FROM \"CORV\" WHERE \"Date\" BETWEEN '2019-01-01' AND '2019-12-31' UNION ALL SELECT 'CPAAU' AS symbol, COUNT(*) AS rows_2019, SUM(CASE WHEN \"High\" IS NOT NULL AND \"Low\" IS NOT NULL AND \"Low\" > 0 AND \"High\" - \"Low\" > 0.2 * \"Low\" THEN 1 ELSE 0 END) AS big_range_days, SUM(CASE WHEN \"Low\" IS NULL OR \"Low\" <= 0 OR \"High\" IS NULL THEN 1 ELSE 0 END) AS bad_rows FROM \"CPAAU\" WHERE \"Date\" BETWEEN '2019-01-01' AND '2019-12-31' UNION ALL SELECT 'CPAH' AS symbol, COUNT(*) AS rows_2019, SUM(CASE WHEN \"High\" IS NOT NULL AND \"Low\" IS NOT NULL AND \"Low\" > 0 AND \"High\" - \"Low\" > 0.2 * \"Low\" THEN 1 ELSE 0 END) AS big_range_days, SUM(CASE WHEN \"Low\" IS NULL OR \"Low\" <= 0 OR \"High\" IS NULL THEN 1 ELSE 0 END) AS bad_rows FROM \"CPAH\" WHERE \"Date\" BETWEEN '2019-01-01' AND '2019-12-31' UNION ALL SELECT 'CUBA' AS symbol, COUNT(*) AS rows_2019, SUM(CASE WHEN \"High\" IS NOT NULL AND \"Low\" IS NOT NULL AND \"Low\" > 0 AND \"High\" - \"Low\" > 0.2 * \"Low\" THEN 1 ELSE 0 END) AS big_range_days, SUM(CASE WHEN \"Low\" IS NULL OR \"Low\" <= 0 OR \"High\" IS NULL THEN 1 ELSE 0 END) AS bad_rows FROM \"CUBA\" WHERE \"Date\" BETWEEN '2019-01-01' AND '2019-12-31' UNION ALL SELECT 'CVV' AS symbol, COUNT(*) AS rows_2019, SUM(CASE WHEN \"High\" IS NOT NULL AND \"Low\" IS NOT NULL AND \"Low\" > 0 AND \"High\" - \"Low\" > 0.2 * \"Low\" THEN 1 ELSE 0 END) AS big_range_days, SUM(CASE WHEN \"Low\" IS NULL OR \"Low\" <= 0 OR \"High\" IS NULL THEN 1 ELSE 0 END) AS bad_rows FROM \"CVV\" WHERE \"Date\" BETWEEN '2019-01-01' AND '2019-12-31' UNION ALL SELECT 'DZSI' AS symbol, COUNT(*) AS rows_2019, SUM(CASE WHEN \"High\" IS NOT NULL AND \"Low\" IS NOT NULL AND \"Low\" > 0 AND \"High\" - \"Low\" > 0.2 * \"Low\" THEN 1 ELSE 0 END) AS big_range_days, SUM(CASE WHEN \"Low\" IS NULL OR \"Low\" <= 0 OR \"High\" IS NULL THEN 1 ELSE 0 END) AS bad_rows FROM \"DZSI\" WHERE \"Date\" BETWEEN '2019-01-01' AND '2019-12-31' UNION ALL SELECT 'ELSE' AS symbol, COUNT(*) AS rows_2019, SUM(CASE WHEN \"High\" IS NOT NULL AND \"Low\" IS NOT NULL AND \"Low\" > 0 AND \"High\" - \"Low\" > 0.2 * \"Low\" THEN 1 ELSE 0 END) AS big_range_days, SUM(CASE WHEN \"Low\" IS NULL OR \"Low\" <= 0 OR \"High\" IS NULL THEN 1 ELSE 0 END) AS bad_rows FROM \"ELSE\" WHERE \"Date\" BETWEEN '2019-01-01' AND '2019-12-31' UNION ALL SELECT 'EXPC' AS symbol, COUNT(*) AS rows_2019, SUM(CASE WHEN \"High\" IS NOT NULL AND \"Low\" IS NOT NULL AND \"Low\" > 0 AND \"High\" - \"Low\" > 0.2 * \"Low\" THEN 1 ELSE 0 END) AS big_range_days, SUM(CASE WHEN \"Low\" IS NULL OR \"Low\" <= 0 OR \"High\" IS NULL THEN 1 ELSE 0 END) AS bad_rows FROM \"EXPC\" WHERE \"Date\" BETWEEN '2019-01-01' AND '2019-12-31' UNION ALL SELECT 'EYEG' AS symbol, COUNT(*) AS rows_2019, SUM(CASE WHEN \"High\" IS NOT NULL AND \"Low\" IS NOT NULL AND \"Low\" > 0 AND \"High\" - \"Low\" > 0.2 * \"Low\" THEN 1 ELSE 0 END) AS big_range_days, SUM(CASE WHEN \"Low\" IS NULL OR \"Low\" <= 0 OR \"High\" IS NULL THEN 1 ELSE 0 END) AS bad_rows FROM \"EYEG\" WHERE \"Date\" BETWEEN '2019-01-01' AND '2019-12-31' UNION ALL SELECT 'FAMI' AS symbol, COUNT(*) AS rows_2019, SUM(CASE WHEN \"High\" IS NOT NULL AND \"Low\" IS NOT NULL AND \"Low\" > 0 AND \"High\" - \"Low\" > 0.2 * \"Low\" THEN 1 ELSE 0 END) AS big_range_days, SUM(CASE WHEN \"Low\" IS NULL OR \"Low\" <= 0 OR \"High\" IS NULL THEN 1 ELSE 0 END) AS bad_rows FROM \"FAMI\" WHERE \"Date\" BETWEEN '2019-01-01' AND '2019-12-31' UNION ALL SELECT 'FNCB' AS symbol, COUNT(*) AS rows_2019, SUM(CASE WHEN \"High\" IS NOT NULL AND \"Low\" IS NOT NULL AND \"Low\" > 0 AND \"High\" - \"Low\" > 0.2 * \"Low\" THEN 1 ELSE 0 END) AS big_range_days, SUM(CASE WHEN \"Low\" IS NULL OR \"Low\" <= 0 OR \"High\" IS NULL THEN 1 ELSE 0 END) AS bad_rows FROM \"FNCB\" WHERE \"Date\" BETWEEN '2019-01-01' AND '2019-12-31' UNION ALL SELECT 'FSBW' AS symbol, COUNT(*) AS rows_2019, SUM(CASE WHEN \"High\" IS NOT NULL AND \"Low\" IS NOT NULL AND \"Low\" > 0 AND \"High\" - \"Low\" > 0.2 * \"Low\" THEN 1 ELSE 0 END) AS big_range_days, SUM(CASE WHEN \"Low\" IS NULL OR \"Low\" <= 0 OR \"High\" IS NULL THEN 1 ELSE 0 END) AS bad_rows FROM \"FSBW\" WHERE \"Date\" BETWEEN '2019-01-01' AND '2019-12-31' UNION ALL SELECT 'FTFT' AS symbol, COUNT(*) AS rows_2019, SUM(CASE WHEN \"High\" IS NOT NULL AND \"Low\" IS NOT NULL AND \"Low\" > 0 AND \"High\" - \"Low\" > 0.2 * \"Low\" THEN 1 ELSE 0 END) AS big_range_days, SUM(CASE WHEN \"Low\" IS NULL OR \"Low\" <= 0 OR \"High\" IS NULL THEN 1 ELSE 0 END) AS bad_rows FROM \"FTFT\" WHERE \"Date\" BETWEEN '2019-01-01' AND '2019-12-31' UNION ALL SELECT 'GDYN' AS symbol, COUNT(*) AS rows_2019, SUM(CASE WHEN \"High\" IS NOT NULL AND \"Low\" IS NOT NULL AND \"Low\" > 0 AND \"High\" - \"Low\" > 0.2 * \"Low\" THEN 1 ELSE 0 END) AS big_range_days, SUM(CASE WHEN \"Low\" IS NULL OR \"Low\" <= 0 OR \"High\" IS NULL THEN 1 ELSE 0 END) AS bad_rows FROM \"GDYN\" WHERE \"Date\" BETWEEN '2019-01-01' AND '2019-12-31' UNION ALL SELECT 'GLG' AS symbol, COUNT(*) AS rows_2019, SUM(CASE WHEN \"High\" IS NOT NULL AND \"Low\" IS NOT NULL AND \"Low\" > 0 AND \"High\" - \"Low\" > 0.2 * \"Low\" THEN 1 ELSE 0 END) AS big_range_days, SUM(CASE WHEN \"Low\" IS NULL OR \"Low\" <= 0 OR \"High\" IS NULL THEN 1 ELSE 0 END) AS bad_rows FROM \"GLG\" WHERE \"Date\" BETWEEN '2019-01-01' AND '2019-12-31' UNION ALL SELECT 'GRNVU' AS symbol, COUNT(*) AS rows_2019, SUM(CASE WHEN \"High\" IS NOT NULL AND \"Low\" IS NOT NULL AND \"Low\" > 0 AND \"High\" - \"Low\" > 0.2 * \"Low\" THEN 1 ELSE 0 END) AS big_range_days, SUM(CASE WHEN \"Low\" IS NULL OR \"Low\" <= 0 OR \"High\" IS NULL THEN 1 ELSE 0 END) AS bad_rows FROM \"GRNVU\" WHERE \"Date\" BETWEEN '2019-01-01' AND '2019-12-31' UNION ALL SELECT 'GTEC' AS symbol, COUNT(*) AS rows_2019, SUM(CASE WHEN \"High\" IS NOT NULL AND \"Low\" IS NOT NULL AND \"Low\" > 0 AND \"High\" - \"Low\" > 0.2 * \"Low\" THEN 1 ELSE 0 END) AS big_range_days, SUM(CASE WHEN \"Low\" IS NULL OR \"Low\" <= 0 OR \"High\" IS NULL THEN 1 ELSE 0 END) AS bad_rows FROM \"GTEC\" WHERE \"Date\" BETWEEN '2019-01-01' AND '2019-12-31' UNION ALL SELECT 'HCCOU' AS symbol, COUNT(*) AS rows_2019, SUM(CASE WHEN \"High\" IS NOT NULL AND \"Low\" IS NOT NULL AND \"Low\" > 0 AND \"High\" - \"Low\" > 0.2 * \"Low\" THEN 1 ELSE 0 END) AS big_range_days, SUM(CASE WHEN \"Low\" IS NULL OR \"Low\" <= 0 OR \"High\" IS NULL THEN 1 ELSE 0 END) AS bad_rows FROM \"HCCOU\" WHERE \"Date\" BETWEEN '2019-01-01' AND '2019-12-31' UNION ALL SELECT 'HNNA' AS symbol, COUNT(*) AS rows_2019, SUM(CASE WHEN \"High\" IS NOT NULL AND \"Low\" IS NOT NULL AND \"Low\" > 0 AND \"High\" - \"Low\" > 0.2 * \"Low\" THEN 1 ELSE 0 END) AS big_range_days, SUM(CASE WHEN \"Low\" IS NULL OR \"Low\" <= 0 OR \"High\" IS NULL THEN 1 ELSE 0 END) AS bad_rows FROM \"HNNA\" WHERE \"Date\" BETWEEN '2019-01-01' AND '2019-12-31' UNION ALL SELECT 'HQI' AS symbol, COUNT(*) AS rows_2019, SUM(CASE WHEN \"High\" IS NOT NULL AND \"Low\" IS NOT NULL AND \"Low\" > 0 AND \"High\" - \"Low\" > 0.2 * \"Low\" THEN 1 ELSE 0 END) AS big_range_days, SUM(CASE WHEN \"Low\" IS NULL OR \"Low\" <= 0 OR \"High\" IS NULL THEN 1 ELSE 0 END) AS bad_rows FROM \"HQI\" WHERE \"Date\" BETWEEN '2019-01-01' AND '2019-12-31' UNION ALL SELECT 'HRTX' AS symbol, COUNT(*) AS rows_2019, SUM(CASE WHEN \"High\" IS NOT NULL AND \"Low\" IS NOT NULL AND \"Low\" > 0 AND \"High\" - \"Low\" > 0.2 * \"Low\" THEN 1 ELSE 0 END) AS big_range_days, SUM(CASE WHEN \"Low\" IS NULL OR \"Low\" <= 0 OR \"High\" IS NULL THEN 1 ELSE 0 END) AS bad_rows FROM \"HRTX\" WHERE \"Date\" BETWEEN '2019-01-01' AND '2019-12-31' UNION ALL SELECT 'IDEX' AS symbol, COUNT(*) AS rows_2019, SUM(CASE WHEN \"High\" IS NOT NULL AND \"Low\" IS NOT NULL AND \"Low\" > 0 AND \"High\" - \"Low\" > 0.2 * \"Low\" THEN 1 ELSE 0 END) AS big_range_days, SUM(CASE WHEN \"Low\" IS NULL OR \"Low\" <= 0 OR \"High\" IS NULL THEN 1 ELSE 0 END) AS bad_rows FROM \"IDEX\" WHERE \"Date\" BETWEEN '2019-01-01' AND '2019-12-31' UNION ALL SELECT 'IGIC' AS symbol, COUNT(*) AS rows_2019, SUM(CASE WHEN \"High\" IS NOT NULL AND \"Low\" IS NOT NULL AND \"Low\" > 0 AND \"High\" - \"Low\" > 0.2 * \"Low\" THEN 1 ELSE 0 END) AS big_range_days, SUM(CASE WHEN \"Low\" IS NULL OR \"Low\" <= 0 OR \"High\" IS NULL THEN 1 ELSE 0 END) AS bad_rows FROM \"IGIC\" WHERE \"Date\" BETWEEN '2019-01-01' AND '2019-12-31' UNION ALL SELECT 'IOTS' AS symbol, COUNT(*) AS rows_2019, SUM(CASE WHEN \"High\" IS NOT NULL AND \"Low\" IS NOT NULL AND \"Low\" > 0 AND \"High\" - \"Low\" > 0.2 * \"Low\" THEN 1 ELSE 0 END) AS big_range_days, SUM(CASE WHEN \"Low\" IS NULL OR \"Low\" <= 0 OR \"High\" IS NULL THEN 1 ELSE 0 END) AS bad_rows FROM \"IOTS\" WHERE \"Date\" BETWEEN '2019-01-01' AND '2019-12-31' UNION ALL SELECT 'ISNS' AS symbol, COUNT(*) AS rows_2019, SUM(CASE WHEN \"High\" IS NOT NULL AND \"Low\" IS NOT NULL AND \"Low\" > 0 AND \"High\" - \"Low\" > 0.2 * \"Low\" THEN 1 ELSE 0 END) AS big_range_days, SUM(CASE WHEN \"Low\" IS NULL OR \"Low\" <= 0 OR \"High\" IS NULL THEN 1 ELSE 0 END) AS bad_rows FROM \"ISNS\" WHERE \"Date\" BETWEEN '2019-01-01' AND '2019-12-31' UNION ALL SELECT 'ITI' AS symbol, COUNT(*) AS rows_2019, SUM(CASE WHEN \"High\" IS NOT NULL AND \"Low\" IS NOT NULL AND \"Low\" > 0 AND \"High\" - \"Low\" > 0.2 * \"Low\" THEN 1 ELSE 0 END) AS big_range_days, SUM(CASE WHEN \"Low\" IS NULL OR \"Low\" <= 0 OR \"High\" IS NULL THEN 1 ELSE 0 END) AS bad_rows FROM \"ITI\" WHERE \"Date\" BETWEEN '2019-01-01' AND '2019-12-31' UNION ALL SELECT 'LACQ' AS symbol, COUNT(*) AS rows_2019, SUM(CASE WHEN \"High\" IS NOT NULL AND \"Low\" IS NOT NULL AND \"Low\" > 0 AND \"High\" - \"Low\" > 0.2 * \"Low\" THEN 1 ELSE 0 END) AS big_range_days, SUM(CASE WHEN \"Low\" IS NULL OR \"Low\" <= 0 OR \"High\" IS NULL THEN 1 ELSE 0 END) AS bad_rows FROM \"LACQ\" WHERE \"Date\" BETWEEN '2019-01-01' AND '2019-12-31' UNION ALL SELECT 'MBCN' AS symbol, COUNT(*) AS rows_2019, SUM(CASE WHEN \"High\" IS NOT NULL AND \"Low\" IS NOT NULL AND \"Low\" > 0 AND \"High\" - \"Low\" > 0.2 * \"Low\" THEN 1 ELSE 0 END) AS big_range_days, SUM(CASE WHEN \"Low\" IS NULL OR \"Low\" <= 0 OR \"High\" IS NULL THEN 1 ELSE 0 END) AS bad_rows FROM \"MBCN\" WHERE \"Date\" BETWEEN '2019-01-01' AND '2019-12-31' UNION ALL SELECT 'MBNKP' AS symbol, COUNT(*) AS rows_2019, SUM(CASE WHEN \"High\" IS NOT NULL AND \"Low\" IS NOT NULL AND \"Low\" > 0 AND \"High\" - \"Low\" > 0.2 * \"Low\" THEN 1 ELSE 0 END) AS big_range_days, SUM(CASE WHEN \"Low\" IS NULL OR \"Low\" <= 0 OR \"High\" IS NULL THEN 1 ELSE 0 END) AS bad_rows FROM \"MBNKP\" WHERE \"Date\" BETWEEN '2019-01-01' AND '2019-12-31' UNION ALL SELECT 'MCEP' AS symbol, COUNT(*) AS rows_2019, SUM(CASE WHEN \"High\" IS NOT NULL AND \"Low\" IS NOT NULL AND \"Low\" > 0 AND \"High\" - \"Low\" > 0.2 * \"Low\" THEN 1 ELSE 0 END) AS big_range_days, SUM(CASE WHEN \"Low\" IS NULL OR \"Low\" <= 0 OR \"High\" IS NULL THEN 1 ELSE 0 END) AS bad_rows FROM \"MCEP\" WHERE \"Date\" BETWEEN '2019-01-01' AND '2019-12-31' UNION ALL SELECT 'MLND' AS symbol, COUNT(*) AS rows_2019, SUM(CASE WHEN \"High\" IS NOT NULL AND \"Low\" IS NOT NULL AND \"Low\" > 0 AND \"High\" - \"Low\" > 0.2 * \"Low\" THEN 1 ELSE 0 END) AS big_range_days, SUM(CASE WHEN \"Low\" IS NULL OR \"Low\" <= 0 OR \"High\" IS NULL THEN 1 ELSE 0 END) AS bad_rows FROM \"MLND\" WHERE \"Date\" BETWEEN '2019-01-01' AND '2019-12-31' UNION ALL SELECT 'MMAC' AS symbol, COUNT(*) AS rows_2019, SUM(CASE WHEN \"High\" IS NOT NULL AND \"Low\" IS NOT NULL AND \"Low\" > 0 AND \"High\" - \"Low\" > 0.2 * \"Low\" THEN 1 ELSE 0 END) AS big_range_days, SUM(CASE WHEN \"Low\" IS NULL OR \"Low\" <= 0 OR \"High\" IS NULL THEN 1 ELSE 0 END) AS bad_rows FROM \"MMAC\" WHERE \"Date\" BETWEEN '2019-01-01' AND '2019-12-31' UNION ALL SELECT 'MNCLU' AS symbol, COUNT(*) AS rows_2019, SUM(CASE WHEN \"High\" IS NOT NULL AND \"Low\" IS NOT NULL AND \"Low\" > 0 AND \"High\" - \"Low\" > 0.2 * \"Low\" THEN 1 ELSE 0 END) AS big_range_days, SUM(CASE WHEN \"Low\" IS NULL OR \"Low\" <= 0 OR \"High\" IS NULL THEN 1 ELSE 0 END) AS bad_rows FROM \"MNCLU\" WHERE \"Date\" BETWEEN '2019-01-01' AND '2019-12-31' UNION ALL SELECT 'MNPR' AS symbol, COUNT(*) AS rows_2019, SUM(CASE WHEN \"High\" IS NOT NULL AND \"Low\" IS NOT NULL AND \"Low\" > 0 AND \"High\" - \"Low\" > 0.2 * \"Low\" THEN 1 ELSE 0 END) AS big_range_days, SUM(CASE WHEN \"Low\" IS NULL OR \"Low\" <= 0 OR \"High\" IS NULL THEN 1 ELSE 0 END) AS bad_rows FROM \"MNPR\" WHERE \"Date\" BETWEEN '2019-01-01' AND '2019-12-31' UNION ALL SELECT 'NVEE' AS symbol, COUNT(*) AS rows_2019, SUM(CASE WHEN \"High\" IS NOT NULL AND \"Low\" IS NOT NULL AND \"Low\" > 0 AND \"High\" - \"Low\" > 0.2 * \"Low\" THEN 1 ELSE 0 END) AS big_range_days, SUM(CASE WHEN \"Low\" IS NULL OR \"Low\" <= 0 OR \"High\" IS NULL THEN 1 ELSE 0 END) AS bad_rows FROM \"NVEE\" WHERE \"Date\" BETWEEN '2019-01-01' AND '2019-12-31' UNION ALL SELECT 'NXTD' AS symbol, COUNT(*) AS rows_2019, SUM(CASE WHEN \"High\" IS NOT NULL AND \"Low\" IS NOT NULL AND \"Low\" > 0 AND \"High\" - \"Low\" > 0.2 * \"Low\" THEN 1 ELSE 0 END) AS big_range_days, SUM(CASE WHEN \"Low\" IS NULL OR \"Low\" <= 0 OR \"High\" IS NULL THEN 1 ELSE 0 END) AS bad_rows FROM \"NXTD\" WHERE \"Date\" BETWEEN '2019-01-01' AND '2019-12-31' UNION ALL SELECT 'OPOF' AS symbol, COUNT(*) AS rows_2019, SUM(CASE WHEN \"High\" IS NOT NULL AND \"Low\" IS NOT NULL AND \"Low\" > 0 AND \"High\" - \"Low\" > 0.2 * \"Low\" THEN 1 ELSE 0 END) AS big_range_days, SUM(CASE WHEN \"Low\" IS NULL OR \"Low\" <= 0 OR \"High\" IS NULL THEN 1 ELSE 0 END) AS bad_rows FROM \"OPOF\" WHERE \"Date\" BETWEEN '2019-01-01' AND '2019-12-31' UNION ALL SELECT 'OPTT' AS symbol, COUNT(*) AS rows_2019, SUM(CASE WHEN \"High\" IS NOT NULL AND \"Low\" IS NOT NULL AND \"Low\" > 0 AND \"High\" - \"Low\" > 0.2 * \"Low\" THEN 1 ELSE 0 END) AS big_range_days, SUM(CASE WHEN \"Low\" IS NULL OR \"Low\" <= 0 OR \"High\" IS NULL THEN 1 ELSE 0 END) AS bad_rows FROM \"OPTT\" WHERE \"Date\" BETWEEN '2019-01-01' AND '2019-12-31' UNION ALL SELECT 'ORGO' AS symbol, COUNT(*) AS rows_2019, SUM(CASE WHEN \"High\" IS NOT NULL AND \"Low\" IS NOT NULL AND \"Low\" > 0 AND \"High\" - \"Low\" > 0.2 * \"Low\" THEN 1 ELSE 0 END) AS big_range_days, SUM(CASE WHEN \"Low\" IS NULL OR \"Low\" <= 0 OR \"High\" IS NULL THEN 1 ELSE 0 END) AS bad_rows FROM \"ORGO\" WHERE \"Date\" BETWEEN '2019-01-01' AND '2019-12-31' UNION ALL SELECT 'ORSNU' AS symbol, COUNT(*) AS rows_2019, SUM(CASE WHEN \"High\" IS NOT NULL AND \"Low\" IS NOT NULL AND \"Low\" > 0 AND \"High\" - \"Low\" > 0.2 * \"Low\" THEN 1 ELSE 0 END) AS big_range_days, SUM(CASE WHEN \"Low\" IS NULL OR \"Low\" <= 0 OR \"High\" IS NULL THEN 1 ELSE 0 END) AS bad_rows FROM \"ORSNU\" WHERE \"Date\" BETWEEN '2019-01-01' AND '2019-12-31' UNION ALL SELECT 'OTEL' AS symbol, COUNT(*) AS rows_2019, SUM(CASE WHEN \"High\" IS NOT NULL AND \"Low\" IS NOT NULL AND \"Low\" > 0 AND \"High\" - \"Low\" > 0.2 * \"Low\" THEN 1 ELSE 0 END) AS big_range_days, SUM(CASE WHEN \"Low\" IS NULL OR \"Low\" <= 0 OR \"High\" IS NULL THEN 1 ELSE 0 END) AS bad_rows FROM \"OTEL\" WHERE \"Date\" BETWEEN '2019-01-01' AND '2019-12-31' UNION ALL SELECT 'PBFS' AS symbol, COUNT(*) AS rows_2019, SUM(CASE WHEN \"High\" IS NOT NULL AND \"Low\" IS NOT NULL AND \"Low\" > 0 AND \"High\" - \"Low\" > 0.2 * \"Low\" THEN 1 ELSE 0 END) AS big_range_days, SUM(CASE WHEN \"Low\" IS NULL OR \"Low\" <= 0 OR \"High\" IS NULL THEN 1 ELSE 0 END) AS bad_rows FROM \"PBFS\" WHERE \"Date\" BETWEEN '2019-01-01' AND '2019-12-31' UNION ALL SELECT 'PBTS' AS symbol, COUNT(*) AS rows_2019, SUM(CASE WHEN \"High\" IS NOT NULL AND \"Low\" IS NOT NULL AND \"Low\" > 0 AND \"High\" - \"Low\" > 0.2 * \"Low\" THEN 1 ELSE 0 END) AS big_range_days, SUM(CASE WHEN \"Low\" IS NULL OR \"Low\" <= 0 OR \"High\" IS NULL THEN 1 ELSE 0 END) AS bad_rows FROM \"PBTS\" WHERE \"Date\" BETWEEN '2019-01-01' AND '2019-12-31' UNION ALL SELECT 'PCSB' AS symbol, COUNT(*) AS rows_2019, SUM(CASE WHEN \"High\" IS NOT NULL AND \"Low\" IS NOT NULL AND \"Low\" > 0 AND \"High\" - \"Low\" > 0.2 * \"Low\" THEN 1 ELSE 0 END) AS big_range_days, SUM(CASE WHEN \"Low\" IS NULL OR \"Low\" <= 0 OR \"High\" IS NULL THEN 1 ELSE 0 END) AS bad_rows FROM \"PCSB\" WHERE \"Date\" BETWEEN '2019-01-01' AND '2019-12-31' UNION ALL SELECT 'PECK' AS symbol, COUNT(*) AS rows_2019, SUM(CASE WHEN \"High\" IS NOT NULL AND \"Low\" IS NOT NULL AND \"Low\" > 0 AND \"High\" - \"Low\" > 0.2 * \"Low\" THEN 1 ELSE 0 END) AS big_range_days, SUM(CASE WHEN \"Low\" IS NULL OR \"Low\" <= 0 OR \"High\" IS NULL THEN 1 ELSE 0 END) AS bad_rows FROM \"PECK\" WHERE \"Date\" BETWEEN '2019-01-01' AND '2019-12-31' UNION ALL SELECT 'PEIX' AS symbol, COUNT(*) AS rows_2019, SUM(CASE WHEN \"High\" IS NOT NULL AND \"Low\" IS NOT NULL AND \"Low\" > 0 AND \"High\" - \"Low\" > 0.2 * \"Low\" THEN 1 ELSE 0 END) AS big_range_days, SUM(CASE WHEN \"Low\" IS NULL OR \"Low\" <= 0 OR \"High\" IS NULL THEN 1 ELSE 0 END) AS bad_rows FROM \"PEIX\" WHERE \"Date\" BETWEEN '2019-01-01' AND '2019-12-31' UNION ALL SELECT 'PFIE' AS symbol, COUNT(*) AS rows_2019, SUM(CASE WHEN \"High\" IS NOT NULL AND \"Low\" IS NOT NULL AND \"Low\" > 0 AND \"High\" - \"Low\" > 0.2 * \"Low\" THEN 1 ELSE 0 END) AS big_range_days, SUM(CASE WHEN \"Low\" IS NULL OR \"Low\" <= 0 OR \"High\" IS NULL THEN 1 ELSE 0 END) AS bad_rows FROM \"PFIE\" WHERE \"Date\" BETWEEN '2019-01-01' AND '2019-12-31' UNION ALL SELECT 'PLIN' AS symbol, COUNT(*) AS rows_2019, SUM(CASE WHEN \"High\" IS NOT NULL AND \"Low\" IS NOT NULL AND \"Low\" > 0 AND \"High\" - \"Low\" > 0.2 * \"Low\" THEN 1 ELSE 0 END) AS big_range_days, SUM(CASE WHEN \"Low\" IS NULL OR \"Low\" <= 0 OR \"High\" IS NULL THEN 1 ELSE 0 END) AS bad_rows FROM \"PLIN\" WHERE \"Date\" BETWEEN '2019-01-01' AND '2019-12-31' UNION ALL SELECT 'POPE' AS symbol, COUNT(*) AS rows_2019, SUM(CASE WHEN \"High\" IS NOT NULL AND \"Low\" IS NOT NULL AND \"Low\" > 0 AND \"High\" - \"Low\" > 0.2 * \"Low\" THEN 1 ELSE 0 END) AS big_range_days, SUM(CASE WHEN \"Low\" IS NULL OR \"Low\" <= 0 OR \"High\" IS NULL THEN 1 ELSE 0 END) AS bad_rows FROM \"POPE\" WHERE \"Date\" BETWEEN '2019-01-01' AND '2019-12-31' UNION ALL SELECT 'QRHC' AS symbol, COUNT(*) AS rows_2019, SUM(CASE WHEN \"High\" IS NOT NULL AND \"Low\" IS NOT NULL AND \"Low\" > 0 AND \"High\" - \"Low\" > 0.2 * \"Low\" THEN 1 ELSE 0 END) AS big_range_days, SUM(CASE WHEN \"Low\" IS NULL OR \"Low\" <= 0 OR \"High\" IS NULL THEN 1 ELSE 0 END) AS bad_rows FROM \"QRHC\" WHERE \"Date\" BETWEEN '2019-01-01' AND '2019-12-31' UNION ALL SELECT 'SES' AS symbol, COUNT(*) AS rows_2019, SUM(CASE WHEN \"High\" IS NOT NULL AND \"Low\" IS NOT NULL AND \"Low\" > 0 AND \"High\" - \"Low\" > 0.2 * \"Low\" THEN 1 ELSE 0 END) AS big_range_days, SUM(CASE WHEN \"Low\" IS NULL OR \"Low\" <= 0 OR \"High\" IS NULL THEN 1 ELSE 0 END) AS bad_rows FROM \"SES\" WHERE \"Date\" BETWEEN '2019-01-01' AND '2019-12-31' UNION ALL SELECT 'SHSP' AS symbol, COUNT(*) AS rows_2019, SUM(CASE WHEN \"High\" IS NOT NULL AND \"Low\" IS NOT NULL AND \"Low\" > 0 AND \"High\" - \"Low\" > 0.2 * \"Low\" THEN 1 ELSE 0 END) AS big_range_days, SUM(CASE WHEN \"Low\" IS NULL OR \"Low\" <= 0 OR \"High\" IS NULL THEN 1 ELSE 0 END) AS bad_rows FROM \"SHSP\" WHERE \"Date\" BETWEEN '2019-01-01' AND '2019-12-31' UNION ALL SELECT 'SNSS' AS symbol, COUNT(*) AS rows_2019, SUM(CASE WHEN \"High\" IS NOT NULL AND \"Low\" IS NOT NULL AND \"Low\" > 0 AND \"High\" - \"Low\" > 0.2 * \"Low\" THEN 1 ELSE 0 END) AS big_range_days, SUM(CASE WHEN \"Low\" IS NULL OR \"Low\" <= 0 OR \"High\" IS NULL THEN 1 ELSE 0 END) AS bad_rows FROM \"SNSS\" WHERE \"Date\" BETWEEN '2019-01-01' AND '2019-12-31' UNION ALL SELECT 'SSNT' AS symbol, COUNT(*) AS rows_2019, SUM(CASE WHEN \"High\" IS NOT NULL AND \"Low\" IS NOT NULL AND \"Low\" > 0 AND \"High\" - \"Low\" > 0.2 * \"Low\" THEN 1 ELSE 0 END) AS big_range_days, SUM(CASE WHEN \"Low\" IS NULL OR \"Low\" <= 0 OR \"High\" IS NULL THEN 1 ELSE 0 END) AS bad_rows FROM \"SSNT\" WHERE \"Date\" BETWEEN '2019-01-01' AND '2019-12-31' UNION ALL SELECT 'STKS' AS symbol, COUNT(*) AS rows_2019, SUM(CASE WHEN \"High\" IS NOT NULL AND \"Low\" IS NOT NULL AND \"Low\" > 0 AND \"High\" - \"Low\" > 0.2 * \"Low\" THEN 1 ELSE 0 END) AS big_range_days, SUM(CASE WHEN \"Low\" IS NULL OR \"Low\" <= 0 OR \"High\" IS NULL THEN 1 ELSE 0 END) AS bad_rows FROM \"STKS\" WHERE \"Date\" BETWEEN '2019-01-01' AND '2019-12-31' UNION ALL SELECT 'TGLS' AS symbol, COUNT(*) AS rows_2019, SUM(CASE WHEN \"High\" IS NOT NULL AND \"Low\" IS NOT NULL AND \"Low\" > 0 AND \"High\" - \"Low\" > 0.2 * \"Low\" THEN 1 ELSE 0 END) AS big_range_days, SUM(CASE WHEN \"Low\" IS NULL OR \"Low\" <= 0 OR \"High\" IS NULL THEN 1 ELSE 0 END) AS bad_rows FROM \"TGLS\" WHERE \"Date\" BETWEEN '2019-01-01' AND '2019-12-31' UNION ALL SELECT 'TMSR' AS symbol, COUNT(*) AS rows_2019, SUM(CASE WHEN \"High\" IS NOT NULL AND \"Low\" IS NOT NULL AND \"Low\" > 0 AND \"High\" - \"Low\" > 0.2 * \"Low\" THEN 1 ELSE 0 END) AS big_range_days, SUM(CASE WHEN \"Low\" IS NULL OR \"Low\" <= 0 OR \"High\" IS NULL THEN 1 ELSE 0 END) AS bad_rows FROM \"TMSR\" WHERE \"Date\" BETWEEN '2019-01-01' AND '2019-12-31' UNION ALL SELECT 'VERB' AS symbol, COUNT(*) AS rows_2019, SUM(CASE WHEN \"High\" IS NOT NULL AND \"Low\" IS NOT NULL AND \"Low\" > 0 AND \"High\" - \"Low\" > 0.2 * \"Low\" THEN 1 ELSE 0 END) AS big_range_days, SUM(CASE WHEN \"Low\" IS NULL OR \"Low\" <= 0 OR \"High\" IS NULL THEN 1 ELSE 0 END) AS bad_rows FROM \"VERB\" WHERE \"Date\" BETWEEN '2019-01-01' AND '2019-12-31' UNION ALL SELECT 'VMD' AS symbol, COUNT(*) AS rows_2019, SUM(CASE WHEN \"High\" IS NOT NULL AND \"Low\" IS NOT NULL AND \"Low\" > 0 AND \"High\" - \"Low\" > 0.2 * \"Low\" THEN 1 ELSE 0 END) AS big_range_days, SUM(CASE WHEN \"Low\" IS NULL OR \"Low\" <= 0 OR \"High\" IS NULL THEN 1 ELSE 0 END) AS bad_rows FROM \"VMD\" WHERE \"Date\" BETWEEN '2019-01-01' AND '2019-12-31' UNION ALL SELECT 'VRRM' AS symbol, COUNT(*) AS rows_2019, SUM(CASE WHEN \"High\" IS NOT NULL AND \"Low\" IS NOT NULL AND \"Low\" > 0 AND \"High\" - \"Low\" > 0.2 * \"Low\" THEN 1 ELSE 0 END) AS big_range_days, SUM(CASE WHEN \"Low\" IS NULL OR \"Low\" <= 0 OR \"High\" IS NULL THEN 1 ELSE 0 END) AS bad_rows FROM \"VRRM\" WHERE \"Date\" BETWEEN '2019-01-01' AND '2019-12-31' UNION ALL SELECT 'VTIQW' AS symbol, COUNT(*) AS rows_2019, SUM(CASE WHEN \"High\" IS NOT NULL AND \"Low\" IS NOT NULL AND \"Low\" > 0 AND \"High\" - \"Low\" > 0.2 * \"Low\" THEN 1 ELSE 0 END) AS big_range_days, SUM(CASE WHEN \"Low\" IS NULL OR \"Low\" <= 0 OR \"High\" IS NULL THEN 1 ELSE 0 END) AS bad_rows FROM \"VTIQW\" WHERE \"Date\" BETWEEN '2019-01-01' AND '2019-12-31' UNION ALL SELECT 'VVPR' AS symbol, COUNT(*) AS rows_2019, SUM(CASE WHEN \"High\" IS NOT NULL AND \"Low\" IS NOT NULL AND \"Low\" > 0 AND \"High\" - \"Low\" > 0.2 * \"Low\" THEN 1 ELSE 0 END) AS big_range_days, SUM(CASE WHEN \"Low\" IS NULL OR \"Low\" <= 0 OR \"High\" IS NULL THEN 1 ELSE 0 END) AS bad_rows FROM \"VVPR\" WHERE \"Date\" BETWEEN '2019-01-01' AND '2019-12-31' UNION ALL SELECT 'WHLM' AS symbol, COUNT(*) AS rows_2019, SUM(CASE WHEN \"High\" IS NOT NULL AND \"Low\" IS NOT NULL AND \"Low\" > 0 AND \"High\" - \"Low\" > 0.2 * \"Low\" THEN 1 ELSE 0 END) AS big_range_days, SUM(CASE WHEN \"Low\" IS NULL OR \"Low\" <= 0 OR \"High\" IS NULL THEN 1 ELSE 0 END) AS bad_rows FROM \"WHLM\" WHERE \"Date\" BETWEEN '2019-01-01' AND '2019-12-31' UNION ALL SELECT 'WHLR' AS symbol, COUNT(*) AS rows_2019, SUM(CASE WHEN \"High\" IS NOT NULL AND \"Low\" IS NOT NULL AND \"Low\" > 0 AND \"High\" - \"Low\" > 0.2 * \"Low\" THEN 1 ELSE 0 END) AS big_range_days, SUM(CASE WHEN \"Low\" IS NULL OR \"Low\" <= 0 OR \"High\" IS NULL THEN 1 ELSE 0 END) AS bad_rows FROM \"WHLR\" WHERE \"Date\" BETWEEN '2019-01-01' AND '2019-12-31' UNION ALL SELECT 'XBIOW' AS symbol, COUNT(*) AS rows_2019, SUM(CASE WHEN \"High\" IS NOT NULL AND \"Low\" IS NOT NULL AND \"Low\" > 0 AND \"High\" - \"Low\" > 0.2 * \"Low\" THEN 1 ELSE 0 END) AS big_range_days, SUM(CASE WHEN \"Low\" IS NULL OR \"Low\" <= 0 OR \"High\" IS NULL THEN 1 ELSE 0 END) AS bad_rows FROM \"XBIOW\" WHERE \"Date\" BETWEEN '2019-01-01' AND '2019-12-31' UNION ALL SELECT 'XPEL' AS symbol, COUNT(*) AS rows_2019, SUM(CASE WHEN \"High\" IS NOT NULL AND \"Low\" IS NOT NULL AND \"Low\" > 0 AND \"High\" - \"Low\" > 0.2 * \"Low\" THEN 1 ELSE 0 END) AS big_range_days, SUM(CASE WHEN \"Low\" IS NULL OR \"Low\" <= 0 OR \"High\" IS NULL THEN 1 ELSE 0 END) AS bad_rows FROM \"XPEL\" WHERE \"Date\" BETWEEN '2019-01-01' AND '2019-12-31' ORDER BY big_range_days DESC"
+            },
+            "id": "call_eeab3feb1a9b47f684471129",
+            "type": "tool_call"
+          }
+        ],
+        "id": "0a61e804-6c41-426f-870d-ba33de8bf623"
+      },
+      {
+        "role": "tool",
+        "content": "{\"result_key\": \"var_5\", \"message\": \"The tool query_db was executed successfully.\\n\\nThe result is too large, so it is stored in a file. The file path is stored under key: var_5\\n\\nThe preview (first 2500 characters) of the result is:\\n[{\\\"symbol\\\": \\\"SES\\\", \\\"rows_2019\\\": \\\"252\\\", \\\"big_range_days\\\": \\\"51.0\\\", \\\"bad_rows\\\": \\\"0.0\\\"}, {\\\"symbol\\\": \\\"GLG\\\", \\\"rows_2019\\\": \\\"252\\\", \\\"big_range_days\\\": \\\"42.0\\\", \\\"bad_rows\\\": \\\"0.0\\\"}, {\\\"symbol\\\": \\\"TMSR\\\", \\\"rows_2019\\\": \\\"252\\\", \\\"big_range_days\\\": \\\"40.0\\\", \\\"bad_rows\\\": \\\"0.0\\\"}, {\\\"symbol\\\": \\\"VERB\\\", \\\"rows_2019\\\": \\\"252\\\", \\\"big_range_days\\\": \\\"38.0\\\", \\\"bad_rows\\\": \\\"0.0\\\"}, {\\\"symbol\\\": \\\"SNSS\\\", \\\"rows_2019\\\": \\\"252\\\", \\\"big_range_days\\\": \\\"32.0\\\", \\\"bad_rows\\\": \\\"0.0\\\"}, {\\\"symbol\\\": \\\"CBAT\\\", \\\"rows_2019\\\": \\\"252\\\", \\\"big_range_days\\\": \\\"23.0\\\", \\\"bad_rows\\\": \\\"0.0\\\"}, {\\\"symbol\\\": \\\"FAMI\\\", \\\"rows_2019\\\": \\\"252\\\", \\\"big_range_days\\\": \\\"23.0\\\", \\\"bad_rows\\\": \\\"0.0\\\"}, {\\\"symbol\\\": \\\"BIOC\\\", \\\"rows_2019\\\": \\\"252\\\", \\\"big_range_days\\\": \\\"21.0\\\", \\\"bad_rows\\\": \\\"0.0\\\"}, {\\\"symbol\\\": \\\"FTFT\\\", \\\"rows_2019\\\": \\\"252\\\", \\\"big_range_days\\\": \\\"21.0\\\", \\\"bad_rows\\\": \\\"0.0\\\"}, {\\\"symbol\\\": \\\"PECK\\\", \\\"rows_2019\\\": \\\"252\\\", \\\"big_range_days\\\": \\\"19.0\\\", \\\"bad_rows\\\": \\\"0.0\\\"}, {\\\"symbol\\\": \\\"EYEG\\\", \\\"rows_2019\\\": \\\"252\\\", \\\"big_range_days\\\": \\\"18.0\\\", \\\"bad_rows\\\": \\\"0.0\\\"}, {\\\"symbol\\\": \\\"CPAH\\\", \\\"rows_2019\\\": \\\"252\\\", \\\"big_range_days\\\": \\\"16.0\\\", \\\"bad_rows\\\": \\\"0.0\\\"}, {\\\"symbol\\\": \\\"BKYI\\\", \\\"rows_2019\\\": \\\"252\\\", \\\"big_range_days\\\": \\\"16.0\\\", \\\"bad_rows\\\": \\\"0.0\\\"}, {\\\"symbol\\\": \\\"WHLR\\\", \\\"rows_2019\\\": \\\"252\\\", \\\"big_range_days\\\": \\\"15.0\\\", \\\"bad_rows\\\": \\\"0.0\\\"}, {\\\"symbol\\\": \\\"ORGO\\\", \\\"rows_2019\\\": \\\"252\\\", \\\"big_range_days\\\": \\\"15.0\\\", \\\"bad_rows\\\": \\\"0.0\\\"}, {\\\"symbol\\\": \\\"NXTD\\\", \\\"rows_2019\\\": \\\"252\\\", \\\"big_range_days\\\": \\\"15.0\\\", \\\"bad_rows\\\": \\\"0.0\\\"}, {\\\"symbol\\\": \\\"APEX\\\", \\\"rows_2019\\\": \\\"252\\\", \\\"big_range_days\\\": \\\"15.0\\\", \\\"bad_rows\\\": \\\"0.0\\\"}, {\\\"symbol\\\": \\\"IDEX\\\", \\\"rows_2019\\\": \\\"252\\\", \\\"big_range_days\\\": \\\"15.0\\\", \\\"bad_rows\\\": \\\"0.0\\\"}, {\\\"symbol\\\": \\\"VVPR\\\", \\\"rows_2019\\\": \\\"252\\\", \\\"big_range_days\\\": \\\"14.0\\\", \\\"bad_rows\\\": \\\"0.0\\\"}, {\\\"symbol\\\": \\\"CLRB\\\", \\\"rows_2019\\\": \\\"252\\\", \\\"big_range_days\\\": \\\"14.0\\\", \\\"bad_rows\\\": \\\"0.0\\\"}, {\\\"symbol\\\": \\\"MCEP\\\", \\\"rows_2019\\\": \\\"252\\\", \\\"big_range_days\\\": \\\"14.0\\\", \\\"bad_rows\\\": \\\"0.0\\\"}, {\\\"symbol\\\": \\\"AGMH\\\", \\\"rows_2019\\\": \\\"252\\\", \\\"big_range_days\\\": \\\"13.0\\\", \\\"bad_rows\\\": \\\"0.0\\\"}, {\\\"symbol\\\": \\\"CCCL\\\", \\\"rows_2019\\\": \\\"252\\\", \\\"big_range_days\\\": \\\"13.0\\\", \\\"bad_rows\\\": \\\"0.0\\\"}, {\\\"symbol\\\": \\\"PEIX\\\", \\\"rows_2019\\\": \\\"252\\\", \\\"big_range_days\\\": \\\"12.0\\\", \\\"bad_rows\\\": \\\"0.0\\\"}, {\\\"symbol\\\": \\\"OPTT\\\", \\\"rows_2019\\\": \\\"252\\\", \\\"big_range_days\\\": \\\"12.0\\\", \\\"bad_rows\\\": \\\"0.0\\\"}, {\\\"symbol\\\": \\\"SSNT\\\", \\\"rows_2019\\\": \\\"252\\\", \\\"big_range_days\\\": \\\"11.0\\\", \\\"bad_rows\\\": \\\"0.0\\\"}, {\\\"symbol\\\": \\\"CORV\\\", \\\"rows_2019\\\": \\\"252\\\", \\\"big_range_days\\\": \\\"10.0\\\", \\\"bad_rows\\\": \\\"0.0\\\"}, {\\\"symbol\\\": \\\"BHAT\\\", \\\"rows_2019\\\": \\\"110\\\", \\\"big_range_days\\\": \\\"10.0\\\", \\\"bad_rows\\\": \\\"0.0\\\"}, {\\\"symbol\\\": \\\"PBTS\\\", \\\"rows_2019\\\": \\\"190\\\", \\\"big_range_days\\\": \\\"8.0\\\", \\\"bad_rows\\\": \\\"0.0\\\"}, {\\\"symbol\\\": \\\"XBIOW\\\", \\\"rows_2019\\\": \\\"113\"}",
+        "tool_calls": [],
+        "id": "914224cd-4729-49a3-86dc-824a426d7317"
+      },
+      {
+        "role": "ai",
+        "content": "",
+        "tool_calls": [
+          {
+            "name": "execute_python",
+            "args": {
+              "code": "import json\nwith open(\"/tmp_workspace/file_storage/var_1.json\") as f:\n    info = json.load(f)\nwith open(\"/tmp_workspace/file_storage/var_5.json\") as f:\n    counts = json.load(f)\n\ndesc = {r[\"Symbol\"]: r[\"Company Description\"] for r in info}\nrows = []\nfor r in counts:\n    rows.append({\"symbol\": r[\"symbol\"], \"days\": int(float(r[\"big_range_days\"])), \"rows_2019\": int(r[\"rows_2019\"]), \"bad_rows\": int(float(r[\"bad_rows\"]))})\n\n# recompute ranking over the full result set\nrows.sort(key=lambda x: (-x[\"days\"], x[\"symbol\"]))\ntop5 = rows[:5]\nout = {\n    \"n_tables_counted\": len(rows),\n    \"total_bad_rows\": sum(r[\"bad_rows\"] for r in rows),\n    \"top8\": rows[:8],\n    \"top5_descriptions\": [{\"symbol\": t[\"symbol\"], \"days\": t[\"days\"], \"rows_2019\": t[\"rows_2019\"], \"description\": desc.get(t[\"symbol\"])} for t in top5],\n}\nprint(\"__RESULT__:\")\nprint(json.dumps(out))\n"
+            },
+            "id": "call_bb2fce43ea00471c80d56e97",
+            "type": "tool_call"
+          }
+        ],
+        "id": "bde6e9c7-7f49-4eb8-922d-6420b0847aa0"
+      },
+      {
+        "role": "tool",
+        "content": "{\"result_key\": null, \"message\": \"The tool execute_python execution failed. The error message is:\\nExecution failed with exit code 1\\nValueError: cannot convert float NaN to integer\"}",
+        "tool_calls": [],
+        "id": "ca631828-6ef2-4a61-8af3-802e144c2f7d"
+      },
+      {
+        "role": "ai",
+        "content": "",
+        "tool_calls": [
+          {
+            "name": "execute_python",
+            "args": {
+              "code": "import json, math\nwith open(\"/tmp_workspace/file_storage/var_1.json\") as f:\n    info = json.load(f)\nwith open(\"/tmp_workspace/file_storage/var_5.json\") as f:\n    counts = json.load(f)\n\ndesc = {r[\"Symbol\"]: r[\"Company Description\"] for r in info}\n\ndef to_int(v):\n    if v is None:\n        return 0\n    f = float(v)\n    return 0 if math.isnan(f) else int(f)\n\nrows = []\nfor r in counts:\n    rows.append({\"symbol\": r[\"symbol\"], \"days\": to_int(r[\"big_range_days\"]), \"rows_2019\": to_int(r[\"rows_2019\"]), \"bad_rows\": to_int(r[\"bad_rows\"])})\n\nrows.sort(key=lambda x: (-x[\"days\"], x[\"symbol\"]))\ntop5 = rows[:5]\nout = {\n    \"n_tables_counted\": len(rows),\n    \"total_bad_rows\": sum(r[\"bad_rows\"] for r in rows),\n    \"n_with_2019_rows\": sum(1 for r in rows if r[\"rows_2019\"] > 0),\n    \"top8\": rows[:8],\n    \"top5_descriptions\": [{\"symbol\": t[\"symbol\"], \"days\": t[\"days\"], \"rows_2019\": t[\"rows_2019\"], \"description\": desc.get(t[\"symbol\"])} for t in top5],\n}\nprint(\"__RESULT__:\")\nprint(json.dumps(out))\n"
+            },
+            "id": "call_dfcda1cf43124c21aa8fbd51",
+            "type": "tool_call"
+          }
+        ],
+        "id": "a8d11415-0157-497c-9af7-1c0df33271e4"
+      },
+      {
+        "role": "tool",
+        "content": "{\"result_key\": \"var_6\", \"message\": \"The tool execute_python was executed successfully.\\n\\nThe result is stored under key:\\nvar_6\\n\\nThe result is:\\n{\\\"n_tables_counted\\\": 86, \\\"total_bad_rows\\\": 0, \\\"n_with_2019_rows\\\": 85, \\\"top8\\\": [{\\\"symbol\\\": \\\"SES\\\", \\\"days\\\": 51, \\\"rows_2019\\\": 252, \\\"bad_rows\\\": 0}, {\\\"symbol\\\": \\\"GLG\\\", \\\"days\\\": 42, \\\"rows_2019\\\": 252, \\\"bad_rows\\\": 0}, {\\\"symbol\\\": \\\"TMSR\\\", \\\"days\\\": 40, \\\"rows_2019\\\": 252, \\\"bad_rows\\\": 0}, {\\\"symbol\\\": \\\"VERB\\\", \\\"days\\\": 38, \\\"rows_2019\\\": 252, \\\"bad_rows\\\": 0}, {\\\"symbol\\\": \\\"SNSS\\\", \\\"days\\\": 32, \\\"rows_2019\\\": 252, \\\"bad_rows\\\": 0}, {\\\"symbol\\\": \\\"CBAT\\\", \\\"days\\\": 23, \\\"rows_2019\\\": 252, \\\"bad_rows\\\": 0}, {\\\"symbol\\\": \\\"FAMI\\\", \\\"days\\\": 23, \\\"rows_2019\\\": 252, \\\"bad_rows\\\": 0}, {\\\"symbol\\\": \\\"BIOC\\\", \\\"days\\\": 21, \\\"rows_2019\\\": 252, \\\"bad_rows\\\": 0}], \\\"top5_descriptions\\\": [{\\\"symbol\\\": \\\"SES\\\", \\\"days\\\": 51, \\\"rows_2019\\\": 252, \\\"description\\\": \\\"Synthesis Energy Systems, Inc. specializes in transforming low-cost carbon resources into clean energy and valuable chemical products, driving innovation in sustainable energy solutions.\\\"}, {\\\"symbol\\\": \\\"GLG\\\", \\\"days\\\": 42, \\\"rows_2019\\\": 252, \\\"description\\\": \\\"TD Holdings, Inc. is involved in commodity trading and supply chain management, specializing in the distribution of non-ferrous metals and other industrial materials.\\\"}, {\\\"symbol\\\": \\\"TMSR\\\", \\\"days\\\": 40, \\\"rows_2019\\\": 252, \\\"description\\\": \\\"TMSR Holding Company Limited engages in the development and distribution of advanced industrial materials, focusing on enhancing efficiency and sustainability in various manufacturing processes.\\\"}, {\\\"symbol\\\": \\\"VERB\\\", \\\"days\\\": 38, \\\"rows_2019\\\": 252, \\\"description\\\": \\\"Verb Technology Company, Inc. specializes in developing interactive video-based sales and marketing applications designed to enhance customer engagement and drive business growth.\\\"}, {\\\"symbol\\\": \\\"SNSS\\\", \\\"days\\\": 32, \\\"rows_2019\\\": 252, \\\"description\\\": \\\"Sunesis Pharmaceuticals, Inc. is dedicated to developing innovative cancer therapies, striving to advance treatments that target the underlying mechanisms of the disease.\\\"}]}\"}",
+        "tool_calls": [],
+        "id": "fdaa8732-8348-4013-8d52-6d10462c0284"
+      },
+      {
+        "role": "ai",
+        "content": "",
+        "tool_calls": [
+          {
+            "name": "return_answer",
+            "args": {
+              "answer": "Synthesis Energy Systems, Inc.\nTD Holdings, Inc.\nTMSR Holding Company Limited\nVerb Technology Company, Inc.\nSunesis Pharmaceuticals, Inc."
+            },
+            "id": "call_2fe66bd668b14958a6bfd462",
+            "type": "tool_call"
+          }
+        ],
+        "id": "2ae18de1-59a2-4f2e-8b5a-b68358314187"
+      },
+      {
+        "role": "tool",
+        "content": "{\"status\": \"answer recorded\", \"answer\": \"Synthesis Energy Systems, Inc.\\nTD Holdings, Inc.\\nTMSR Holding Company Limited\\nVerb Technology Company, Inc.\\nSunesis Pharmaceuticals, Inc.\"}",
+        "tool_calls": [],
+        "id": "92f9fe97-1062-4dc4-ae37-433a4b5ad9d2"
+      }
+    ],
+    "usage": {
+      "input_tokens": 389926,
+      "output_tokens": 31681,
+      "cache_read_tokens": 109056,
+      "cache_write_tokens": 0,
+      "total_tokens": 421607
+    },
+    "llm_call_count": 15
+  },
+  "error": null
+}

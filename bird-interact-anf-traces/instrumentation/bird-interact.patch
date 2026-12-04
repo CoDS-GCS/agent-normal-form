@@ -1,0 +1,160 @@
+diff --git a/BIRD-Interact-ADK/orchestrator/ainteract.py b/BIRD-Interact-ADK/orchestrator/ainteract.py
+index fdb85d1..3c44a2c 100644
+--- a/BIRD-Interact-ADK/orchestrator/ainteract.py
++++ b/BIRD-Interact-ADK/orchestrator/ainteract.py
+@@ -12,6 +12,7 @@ import argparse
+ import asyncio
+ import json
+ import logging
++import os
+ import time
+ import traceback
+ from pathlib import Path
+@@ -32,6 +33,15 @@ USER_SIM_URL = f"http://localhost:{settings.user_sim_port}"
+ DB_ENV_URL = f"http://localhost:{settings.db_env_port}"
+ 
+ 
++def load_injected_knowledge(task_id: str) -> list[dict]:
++    path = os.environ.get("AINTERACT_INJECTIONS_JSON")
++    if not path:
++        return []
++    with open(path, encoding="utf-8") as handle:
++        mapping = json.load(handle)
++    return mapping.get(task_id, [])
++
++
+ async def _post(url: str, payload: dict, timeout: float = 120.0) -> dict:
+     async with httpx.AsyncClient(timeout=timeout, trust_env=False) as client:
+         resp = await client.post(url, json=payload)
+@@ -113,6 +123,7 @@ async def run_single_task(task_data: dict) -> Dict[str, Any]:
+     try:
+         initial_budget = calculate_initial_budget(task_data)
+         await init_agent_session(instance_id, task_data, initial_budget)
++        injected_knowledge = load_injected_knowledge(instance_id)
+ 
+         initial_message = (
+             f"Database: {db_name}\n"
+@@ -122,6 +133,16 @@ async def run_single_task(task_data: dict) -> Dict[str, Any]:
+             f"Use your tools to explore the database, clarify ambiguities with the user, "
+             f"and submit your final SQL efficiently."
+         )
++        if injected_knowledge:
++            definitions = "\n\n".join(
++                f"Concept: {entry['knowledge']}\nDefinition: {entry['definition']}"
++                for entry in injected_knowledge
++            )
++            initial_message += (
++                "\n\nPre-populated knowledge definitions supplied for this run. "
++                "Treat these definitions as authoritative:\n\n"
++                f"{definitions}"
++            )
+ 
+         run_result = await run_agent_session(instance_id, initial_message)
+         state = run_result.get("state", {})
+@@ -142,6 +163,7 @@ async def run_single_task(task_data: dict) -> Dict[str, Any]:
+             "tool_trajectory": state.get("tool_trajectory", []),
+             "adk_events": state.get("adk_events", []),
+             "final_response": run_result.get("response", ""),
++            "injected_knowledge": injected_knowledge,
+         }
+         logger.info(
+             "Task %s done. Reward: %.2f, Budget used: %.1f, Time: %.1fs",
+diff --git a/BIRD-Interact-ADK/shared/llm.py b/BIRD-Interact-ADK/shared/llm.py
+index be9e26f..8f45b69 100644
+--- a/BIRD-Interact-ADK/shared/llm.py
++++ b/BIRD-Interact-ADK/shared/llm.py
+@@ -5,13 +5,50 @@ Local override: place _local_provider.py in this directory (gitignored)
+ to use a custom backend.
+ """
+ 
++import json
+ import logging
++import os
++import time
++from pathlib import Path
++from threading import Lock
+ 
+ from shared.config import settings
+ 
+ logger = logging.getLogger(__name__)
+ 
+-MAX_RETRIES = 5
++MAX_RETRIES = int(os.environ.get("LLM_MAX_RETRIES", "0"))
++_usage_lock = Lock()
++
++
++def _log_usage(model_name: str, response) -> None:
++    path = os.environ.get("LLM_USAGE_LOG")
++    if not path:
++        return
++    usage = getattr(response, "usage", None)
++    if hasattr(usage, "model_dump"):
++        usage = usage.model_dump()
++    elif usage is not None and not isinstance(usage, dict):
++        usage = {
++            key: getattr(usage, key, None)
++            for key in ("prompt_tokens", "completion_tokens", "total_tokens")
++        }
++    estimated_cost = None
++    try:
++        import litellm
++        estimated_cost = litellm.completion_cost(completion_response=response)
++    except Exception:
++        pass
++    record = {
++        "timestamp": time.time(),
++        "source": "user_simulator",
++        "model": model_name,
++        "usage": usage or {},
++        "estimated_cost_usd": estimated_cost,
++    }
++    output = Path(path)
++    output.parent.mkdir(parents=True, exist_ok=True)
++    with _usage_lock, output.open("a", encoding="utf-8") as handle:
++        handle.write(json.dumps(record, ensure_ascii=False) + "\n")
+ 
+ # Try local override first (gitignored, not in release)
+ try:
+@@ -35,6 +72,7 @@ except ImportError:
+             kwargs["api_key"] = settings.litellm_api_key
+ 
+         resp = litellm.completion(**kwargs)
++        _log_usage(model_name, resp)
+         return resp.choices[0].message.content.strip()
+ 
+     def build_adk_model(model_name: str = None):
+diff --git a/BIRD-Interact-ADK/system_agent/adk_runtime.py b/BIRD-Interact-ADK/system_agent/adk_runtime.py
+index bb7b297..2ec88cd 100644
+--- a/BIRD-Interact-ADK/system_agent/adk_runtime.py
++++ b/BIRD-Interact-ADK/system_agent/adk_runtime.py
+@@ -170,7 +170,7 @@ class AdkRuntime:
+     def _serialize_event(self, event: Any) -> Dict[str, Any]:
+         content = getattr(event, "content", None)
+         parts = getattr(content, "parts", None) or []
+-        return {
++        serialized = {
+             "type": "adk_event",
+             "author": getattr(event, "author", ""),
+             "invocation_id": getattr(event, "invocation_id", ""),
+@@ -181,6 +181,21 @@ class AdkRuntime:
+                 "parts": [self._serialize_part(part) for part in parts],
+             },
+         }
++        usage = getattr(event, "usage_metadata", None)
++        if usage is not None:
++            if hasattr(usage, "model_dump"):
++                usage = usage.model_dump()
++            elif not isinstance(usage, dict):
++                usage = {
++                    key: getattr(usage, key, None)
++                    for key in (
++                        "prompt_token_count",
++                        "candidates_token_count",
++                        "total_token_count",
++                    )
++                }
++            serialized["usage_metadata"] = usage
++        return serialized
+ 
+     async def init_session(
+         self,
