@@ -1,10 +1,10 @@
 # Data and audit scripts for "Agent Normal Form: A Semantic Substrate for Agent Data" (CIDR 2027)
 
-| Folder | Source | Agent model | Used for |
-|---|---|---|---|
-| `bird-interact-anf-traces/` | BIRD-Interact-lite, 20 c-Interact + 20 a-Interact tasks | not disclosed | Table 2 (BIRD-Interact columns), Case 1, the `crypto_M_5` overwrite in Case 2, the injection repair in the discussion |
-| `dab-anf-traces/` | DataAgentBench (DAB), 54 tasks × 3 runs (`exp25`), plus PATENTS query1 × 3 runs (`exp31`) | GLM-5.3-Flash | Table 2 (DAB column), Case 3, the AGNEWS and PATENTS observations in the discussion |
-| `swegym-anf-case/` | One public SWE-Gym trajectory, fetched at pinned revisions (not redistributed) | third-party trajectory | Case 2 |
+| Folder | Source | Used for |
+|---|---|---|
+| `bird-interact-anf-traces/` | BIRD-Interact-lite, 20 c-Interact + 20 a-Interact tasks | Table 2 (BIRD-Interact columns), Case 1, the `crypto_M_5` overwrite in Case 2, the injection repair in the discussion |
+| `dab-anf-traces/` | DataAgentBench (DAB), 54 tasks × 3 runs (`exp25`), plus PATENTS query1 × 3 runs (`exp31`) | Table 2 (DAB column), Case 3, the AGNEWS and PATENTS observations in the discussion |
+| `swegym-anf-case/` | One public SWE-Gym trajectory, fetched at pinned revisions (not redistributed) | Case 2 |
 
 Each folder has its own README with contents, redactions, licenses, and checksums (`SHA256SUMS`).
 The audit scripts need Python 3.9 or later; the BIRD-Interact and DAB scripts use only the standard
